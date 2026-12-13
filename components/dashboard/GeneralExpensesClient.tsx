@@ -1,0 +1,179 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import type { ColumnDef } from "@tanstack/react-table";
+import { ArrowLeft } from "lucide-react";
+import { DataTable } from "@/components/shared/DataTable";
+import { DemoBanner } from "@/components/shared/DemoBanner";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { StatusBadge } from "@/components/shared/StatusBadge";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { formatBDT, sumMoney } from "@/lib/money";
+import type { GeneralAdminExpenseRow } from "@/lib/dummy-data";
+
+export function GeneralExpensesClient({
+  rows,
+}: {
+  rows: GeneralAdminExpenseRow[];
+}) {
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [modeFilter, setModeFilter] = useState("ALL");
+
+  const categories = useMemo(
+    () => Array.from(new Set(rows.map((r) => r.category))),
+    [rows]
+  );
+
+  const filtered = useMemo(
+    () =>
+      rows.filter((r) => {
+        if (categoryFilter !== "ALL" && r.category !== categoryFilter)
+          return false;
+        if (modeFilter !== "ALL" && r.paymentMode !== modeFilter) return false;
+        return true;
+      }),
+    [rows, categoryFilter, modeFilter]
+  );
+
+  const filteredTotal = sumMoney(filtered.map((r) => r.amount)).toNumber();
+
+  const columns = useMemo<ColumnDef<GeneralAdminExpenseRow>[]>(
+    () => [
+      {
+        accessorKey: "date",
+        header: "Date",
+        cell: ({ row }) => (
+          <span className="font-mono text-xs text-slate-600">
+            {row.original.date}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "voucherNo",
+        header: "Voucher No.",
+        cell: ({ row }) => (
+          <span className="font-mono text-xs font-semibold text-slate-900">
+            {row.original.voucherNo}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "category",
+        header: "Expense Head",
+        cell: ({ row }) => (
+          <div>
+            <p className="font-semibold text-slate-900 text-xs">
+              {row.original.category}
+            </p>
+            <p className="text-[11px] text-slate-500">
+              {row.original.particulars}
+            </p>
+          </div>
+        ),
+      },
+      {
+        accessorKey: "paymentMode",
+        header: "Channel & Ref",
+        cell: ({ row }) => (
+          <div>
+            <Badge variant="outline" className="text-[11px]">
+              {row.original.paymentMode}
+            </Badge>
+            <p className="mt-0.5 font-mono text-[11px] text-slate-500">
+              {row.original.reference}
+            </p>
+          </div>
+        ),
+      },
+      {
+        accessorKey: "approvedBy",
+        header: "Approved By",
+        cell: ({ row }) => (
+          <span className="text-xs text-slate-700">
+            {row.original.approvedBy}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "status",
+        header: "Status",
+        cell: ({ row }) => <StatusBadge status={row.original.status} />,
+      },
+      {
+        accessorKey: "amount",
+        header: "Amount (BDT)",
+        cell: ({ row }) => (
+          <span className="block text-right font-semibold text-slate-900 font-tabular">
+            {formatBDT(row.original.amount)}
+          </span>
+        ),
+      },
+    ],
+    []
+  );
+
+  return (
+    <div>
+      <DemoBanner />
+      <PageHeader
+        title="General Administrative Expenses (Part B)"
+        description="Central Head Office non-project administrative expenditure deducted in the GENERAL Mother Variance calculation."
+        badge={`Total: ${formatBDT(filteredTotal)}`}
+        badgeVariant="amber"
+        actions={
+          <Button variant="outline" asChild>
+            <Link href="/general">
+              <ArrowLeft className="h-4 w-4" />
+              Back to GENERAL Overview
+            </Link>
+          </Button>
+        }
+      />
+
+      <DataTable
+        columns={columns}
+        data={filtered}
+        searchPlaceholder="Search voucher, category, particulars, or TrxID/Cheque..."
+        toolbarExtra={
+          <>
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger className="w-[210px]">
+                <SelectValue placeholder="All Expense Heads" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Expense Heads</SelectItem>
+                {categories.map((cat) => (
+                  <SelectItem key={cat} value={cat}>
+                    {cat}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={modeFilter} onValueChange={setModeFilter}>
+              <SelectTrigger className="w-[155px]">
+                <SelectValue placeholder="Payment Mode" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Channels</SelectItem>
+                <SelectItem value="Cash">Cash</SelectItem>
+                <SelectItem value="Bank Cheque">Bank Cheque</SelectItem>
+                <SelectItem value="bKash">bKash</SelectItem>
+                <SelectItem value="Nagad">Nagad</SelectItem>
+              </SelectContent>
+            </Select>
+          </>
+        }
+      />
+    </div>
+  );
+}

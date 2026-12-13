@@ -1,0 +1,381 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { Code2, RotateCcw, Shield } from "lucide-react";
+import { DataTable } from "@/components/shared/DataTable";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { formatDateTime } from "@/lib/utils";
+import type { SerializedAuditLogRow } from "@/types";
+
+function getActionBadgeVariant(
+  action: string
+): "emerald" | "red" | "amber" | "blue" | "indigo" | "secondary" {
+  if (action.includes("FAILED") || action.includes("DELETED")) return "red";
+  if (action.includes("LOGIN") || action.includes("CREATED")) return "emerald";
+  if (
+    action.includes("STATUS") ||
+    action.includes("LOGOUT") ||
+    action.includes("REVOKED") ||
+    action.includes("PASSWORD")
+  ) {
+    return "amber";
+  }
+  if (action.includes("ROLE") || action.includes("PROJECT")) return "indigo";
+  return "blue";
+}
+
+export function AuditLogClient({ logs }: { logs: SerializedAuditLogRow[] }) {
+  const [actorFilter, setActorFilter] = useState("ALL");
+  const [actionFilter, setActionFilter] = useState("ALL");
+  const [entityFilter, setEntityFilter] = useState("ALL");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [inspectLog, setInspectLog] = useState<SerializedAuditLogRow | null>(
+    null
+  );
+
+  const actorOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const log of logs) {
+      const key = log.actorEmail ?? "__system__";
+      const label = log.actorEmail
+        ? `${log.actorName} (${log.actorEmail})`
+        : "System / Unauthenticated";
+      map.set(key, label);
+    }
+    return Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1]));
+  }, [logs]);
+
+  const actionOptions = useMemo(
+    () => Array.from(new Set(logs.map((l) => l.action))).sort(),
+    [logs]
+  );
+
+  const entityOptions = useMemo(
+    () => Array.from(new Set(logs.map((l) => l.entityType))).sort(),
+    [logs]
+  );
+
+  const filteredLogs = useMemo(() => {
+    const fromMs = dateFrom ? new Date(`${dateFrom}T00:00:00`).getTime() : null;
+    const toMs = dateTo ? new Date(`${dateTo}T23:59:59.999`).getTime() : null;
+
+    return logs.filter((log) => {
+      const actorKey = log.actorEmail ?? "__system__";
+      if (actorFilter !== "ALL" && actorKey !== actorFilter) return false;
+      if (actionFilter !== "ALL" && log.action !== actionFilter) return false;
+      if (entityFilter !== "ALL" && log.entityType !== entityFilter) return false;
+
+      const createdMs = new Date(log.createdAt).getTime();
+      if (fromMs !== null && createdMs < fromMs) return false;
+      if (toMs !== null && createdMs > toMs) return false;
+
+      return true;
+    });
+  }, [logs, actorFilter, actionFilter, entityFilter, dateFrom, dateTo]);
+
+  const hasActiveFilters =
+    actorFilter !== "ALL" ||
+    actionFilter !== "ALL" ||
+    entityFilter !== "ALL" ||
+    Boolean(dateFrom) ||
+    Boolean(dateTo);
+
+  const resetFilters = () => {
+    setActorFilter("ALL");
+    setActionFilter("ALL");
+    setEntityFilter("ALL");
+    setDateFrom("");
+    setDateTo("");
+  };
+
+  const columns = useMemo<ColumnDef<SerializedAuditLogRow>[]>(
+    () => [
+      {
+        accessorKey: "createdAt",
+        header: "Timestamp",
+        cell: ({ row }) => (
+          <span className="text-xs font-mono text-slate-600 whitespace-nowrap">
+            {formatDateTime(row.original.createdAt)}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "actorName",
+        header: "Actor",
+        cell: ({ row }) => (
+          <div>
+            <p className="font-medium text-slate-900 text-xs">
+              {row.original.actorName}
+            </p>
+            {row.original.actorEmail && (
+              <p className="text-[11px] text-slate-500">
+                {row.original.actorEmail}
+              </p>
+            )}
+          </div>
+        ),
+      },
+      {
+        accessorKey: "action",
+        header: "Action",
+        cell: ({ row }) => (
+          <Badge variant={getActionBadgeVariant(row.original.action)}>
+            {row.original.action}
+          </Badge>
+        ),
+      },
+      {
+        accessorKey: "entityType",
+        header: "Entity",
+        cell: ({ row }) => (
+          <div className="text-xs">
+            <span className="font-medium text-slate-800">
+              {row.original.entityType}
+            </span>
+            {row.original.entityId && (
+              <p className="font-mono text-[11px] text-slate-400 truncate max-w-[140px]">
+                {row.original.entityId}
+              </p>
+            )}
+          </div>
+        ),
+      },
+      {
+        accessorKey: "ipAddress",
+        header: "IP Address",
+        cell: ({ row }) => (
+          <span className="font-mono text-xs text-slate-600">
+            {row.original.ipAddress ?? "—"}
+          </span>
+        ),
+      },
+      {
+        id: "metadata",
+        header: "Metadata",
+        enableSorting: false,
+        cell: ({ row }) => (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={(e) => {
+              e.stopPropagation();
+              setInspectLog(row.original);
+            }}
+          >
+            <Code2 className="h-3.5 w-3.5" />
+            Inspect JSON
+          </Button>
+        ),
+      },
+    ],
+    []
+  );
+
+  return (
+    <div>
+      <PageHeader
+        title="Security & Audit Logs"
+        description="Immutable read-only trail of authentication events, user provisioning, role permission updates, and workspace access changes."
+        badge="Read-Only · Live MySQL"
+        badgeVariant="indigo"
+      />
+
+      {/* Filter Bar */}
+      <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              Actor
+            </label>
+            <Select value={actorFilter} onValueChange={setActorFilter}>
+              <SelectTrigger>
+                <SelectValue placeholder="All Actors" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Actors</SelectItem>
+                {actorOptions.map(([key, label]) => (
+                  <SelectItem key={key} value={key}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              Action Type
+            </label>
+            <Select value={actionFilter} onValueChange={setActionFilter}>
+              <SelectTrigger>
+                <SelectValue placeholder="All Actions" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Actions</SelectItem>
+                {actionOptions.map((act) => (
+                  <SelectItem key={act} value={act}>
+                    {act}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              Entity Type
+            </label>
+            <Select value={entityFilter} onValueChange={setEntityFilter}>
+              <SelectTrigger>
+                <SelectValue placeholder="All Entities" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Entities</SelectItem>
+                {entityOptions.map((ent) => (
+                  <SelectItem key={ent} value={ent}>
+                    {ent}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              From Date
+            </label>
+            <Input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              To Date
+            </label>
+            <div className="flex items-center gap-2">
+              <Input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+              />
+              {hasActiveFilters && (
+                <Button
+                  size="icon"
+                  variant="outline"
+                  title="Reset filters"
+                  onClick={resetFilters}
+                >
+                  <RotateCcw className="h-4 w-4" />
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <DataTable
+        columns={columns}
+        data={filteredLogs}
+        pageSize={15}
+        searchPlaceholder="Search audit entries by actor, action, IP, or entity..."
+        emptyMessage="No audit log records match the selected filters."
+        onRowClick={(row) => setInspectLog(row)}
+      />
+
+      <Dialog
+        open={Boolean(inspectLog)}
+        onOpenChange={(open) => {
+          if (!open) setInspectLog(null);
+        }}
+      >
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Shield className="h-4 w-4 text-slate-600" />
+              Audit Record Detail
+            </DialogTitle>
+            <DialogDescription>
+              Recorded {formatDateTime(inspectLog?.createdAt)} · Immutable MySQL
+              Log ID{" "}
+              <span className="font-mono text-slate-700">{inspectLog?.id}</span>
+            </DialogDescription>
+          </DialogHeader>
+
+          {inspectLog && (
+            <div className="space-y-4 text-sm">
+              <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs">
+                <div>
+                  <span className="text-slate-500">Actor</span>
+                  <p className="font-semibold text-slate-900 mt-0.5">
+                    {inspectLog.actorName}
+                  </p>
+                  {inspectLog.actorEmail && (
+                    <p className="text-slate-500">{inspectLog.actorEmail}</p>
+                  )}
+                </div>
+                <div>
+                  <span className="text-slate-500">Action</span>
+                  <div className="mt-1">
+                    <Badge variant={getActionBadgeVariant(inspectLog.action)}>
+                      {inspectLog.action}
+                    </Badge>
+                  </div>
+                </div>
+                <div>
+                  <span className="text-slate-500">Entity</span>
+                  <p className="font-medium text-slate-900 mt-0.5">
+                    {inspectLog.entityType}{" "}
+                    {inspectLog.entityId ? `(${inspectLog.entityId})` : ""}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-slate-500">IP Address</span>
+                  <p className="font-mono text-slate-800 mt-0.5">
+                    {inspectLog.ipAddress ?? "Unknown"}
+                  </p>
+                </div>
+                <div className="col-span-2">
+                  <span className="text-slate-500">User-Agent</span>
+                  <p className="font-mono text-[11px] text-slate-700 mt-0.5 break-all">
+                    {inspectLog.userAgent ?? "Not captured"}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                  Structured JSON Metadata
+                </p>
+                <pre className="rounded-lg bg-[#0F172A] p-4 text-xs font-mono text-emerald-300 overflow-x-auto leading-relaxed">
+                  {JSON.stringify(inspectLog.metadata ?? {}, null, 2)}
+                </pre>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
