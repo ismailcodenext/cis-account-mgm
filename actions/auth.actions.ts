@@ -30,6 +30,26 @@ function sanitizeNextPath(nextPath?: string): string | null {
   return nextPath;
 }
 
+function mapDatabaseAuthError(error: unknown): string {
+  const err = error as { code?: string; message?: string } | null;
+  const code = err?.code ?? "";
+  const msg = err?.message ?? "";
+
+  if (!process.env.DATABASE_URL) {
+    return "Server configuration error: DATABASE_URL is not configured in the deployment environment.";
+  }
+  if (code === "P1001" || msg.includes("Can't reach database server")) {
+    return "Cannot connect to the MySQL database server. Verify DATABASE_URL and network/SSL access.";
+  }
+  if (code === "P1000" || msg.includes("Authentication failed")) {
+    return "MySQL database authentication failed. Verify the credentials in DATABASE_URL.";
+  }
+  if (code === "P2021" || msg.includes("does not exist")) {
+    return "Database tables are not initialized yet. Run `npx prisma migrate deploy` and `npx prisma db seed`.";
+  }
+  return "Unable to complete sign-in due to a server database error. Check deployment runtime logs.";
+}
+
 export async function loginAction(
   input: z.infer<typeof loginSchema>
 ): Promise<ActionResult<{ redirectTo: string }>> {
@@ -42,8 +62,18 @@ export async function loginAction(
     };
   }
 
-  const reqInfo = await getRequestMetadata();
-  const identifier = parsed.data.identifier.toLowerCase();
+  if (!process.env.DATABASE_URL) {
+    console.error("[Auth] loginAction aborted: DATABASE_URL is missing.");
+    return {
+      success: false,
+      error:
+        "Server configuration error: DATABASE_URL is not configured in Vercel Environment Variables.",
+    };
+  }
+
+  try {
+    const reqInfo = await getRequestMetadata();
+    const identifier = parsed.data.identifier.toLowerCase();
 
   const user = await prisma.user.findFirst({
     where: {
@@ -265,22 +295,34 @@ export async function loginAction(
     success: true,
     data: { redirectTo: safeNext ?? defaultPath },
   };
+  } catch (error) {
+    console.error("[Auth] loginAction failed:", error);
+    return {
+      success: false,
+      error: mapDatabaseAuthError(error),
+    };
+  }
 }
 
 export async function logoutAction(): Promise<ActionResult> {
-  const reqInfo = await getRequestMetadata();
-  const { userId, sessionId } = await revokeCurrentSession();
+  try {
+    const reqInfo = await getRequestMetadata();
+    const { userId, sessionId } = await revokeCurrentSession();
 
-  if (userId) {
-    await logAuditEvent({
-      actorId: userId,
-      action: "AUTH_LOGOUT",
-      entityType: "Session",
-      entityId: sessionId,
-      metadata: { initiatedBy: "server_action" },
-      reqInfo,
-    });
+    if (userId) {
+      await logAuditEvent({
+        actorId: userId,
+        action: "AUTH_LOGOUT",
+        entityType: "Session",
+        entityId: sessionId,
+        metadata: { initiatedBy: "server_action" },
+        reqInfo,
+      });
+    }
+
+    return { success: true, message: "Signed out successfully." };
+  } catch (error) {
+    console.error("[Auth] logoutAction failed:", error);
+    return { success: true, message: "Signed out." };
   }
-
-  return { success: true, message: "Signed out successfully." };
 }

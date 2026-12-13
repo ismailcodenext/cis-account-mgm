@@ -146,56 +146,64 @@ export const getCurrentSession = cache(async (): Promise<AuthContext | null> => 
   const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!rawToken) return null;
 
+  if (!process.env.DATABASE_URL) {
+    console.error("[Auth] DATABASE_URL environment variable is not configured.");
+    return null;
+  }
+
   const tokenHash = hashSessionToken(rawToken);
 
-  const session = await prisma.session.findUnique({
-    where: { tokenHash },
-    select: {
-      id: true,
-      expiresAt: true,
-      user: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          username: true,
-          phone: true,
-          designation: true,
-          isActive: true,
-          mustChangePassword: true,
-          lastLoginAt: true,
-          createdAt: true,
-          role: {
-            select: {
-              id: true,
-              name: true,
-              slug: true,
-              isSystem: true,
-              hasAllProjectsAccess: true,
-              permissions: {
-                select: {
-                  permission: {
-                    select: {
-                      key: true,
+  let session;
+  try {
+    session = await prisma.session.findUnique({
+      where: { tokenHash },
+      select: {
+        id: true,
+        expiresAt: true,
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            username: true,
+            phone: true,
+            designation: true,
+            isActive: true,
+            mustChangePassword: true,
+            lastLoginAt: true,
+            createdAt: true,
+            role: {
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+                isSystem: true,
+                hasAllProjectsAccess: true,
+                permissions: {
+                  select: {
+                    permission: {
+                      select: {
+                        key: true,
+                      },
                     },
                   },
                 },
               },
             },
-          },
-          projectAccesses: {
-            select: {
-              project: {
-                select: {
-                  id: true,
-                  code: true,
-                  slug: true,
-                  name: true,
-                  description: true,
-                  isGeneral: true,
-                  isActive: true,
-                  _count: {
-                    select: { centers: true },
+            projectAccesses: {
+              select: {
+                project: {
+                  select: {
+                    id: true,
+                    code: true,
+                    slug: true,
+                    name: true,
+                    description: true,
+                    isGeneral: true,
+                    isActive: true,
+                    _count: {
+                      select: { centers: true },
+                    },
                   },
                 },
               },
@@ -203,8 +211,11 @@ export const getCurrentSession = cache(async (): Promise<AuthContext | null> => 
           },
         },
       },
-    },
-  });
+    });
+  } catch (error) {
+    console.error("[Auth] Failed to validate session against MySQL:", error);
+    return null;
+  }
 
   if (!session) return null;
 
