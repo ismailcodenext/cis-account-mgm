@@ -10,6 +10,11 @@ import {
   requireActionPermission,
 } from "@/lib/rbac";
 import { getRequestMetadata, logAuditEvent } from "@/lib/audit";
+import {
+  createNotification,
+  notifyUsersByPermission,
+  safeNotify,
+} from "@/lib/notifications";
 import type { ActionResult } from "@/types";
 
 const createUserSchema = z.object({
@@ -192,6 +197,35 @@ export async function createUserAction(
         projectCodes: validProjects.map((p) => p.code),
       },
       reqInfo,
+    });
+
+    await safeNotify(async () => {
+      await Promise.all([
+        notifyUsersByPermission({
+          permissionKey: "admin.users.view",
+          title: "New User Account Created",
+          message: `${auth.user.name} created user ${data.name} (${role.name}).`,
+          category: "ADMIN",
+          severity: "INFO",
+          actionUrl: "/admin/users",
+          metadata: {
+            createdUserId: created.id,
+            roleSlug: role.slug,
+          },
+        }),
+        createNotification({
+          userId: created.id,
+          title: "Welcome to CIS Accounts Management",
+          message: `Your account (${created.username}) is ready under the ${role.name} role. Review your security profile and active sessions.`,
+          category: "SECURITY",
+          severity: "INFO",
+          actionUrl: "/profile",
+          metadata: {
+            roleSlug: role.slug,
+            createdBy: auth.user.name,
+          },
+        }),
+      ]);
     });
 
     revalidatePath("/admin/users");
@@ -430,6 +464,60 @@ export async function updateUserAction(
       });
     }
 
+    const roleChanged = targetUser.roleId !== newRole.id;
+    const accessChanged =
+      JSON.stringify(previousCodes) !== JSON.stringify(newCodes);
+
+    await safeNotify(async () => {
+      const tasks: Array<Promise<unknown>> = [];
+
+      if (roleChanged || accessChanged || passwordReset) {
+        const changes: string[] = [];
+        if (roleChanged) changes.push(`role updated to ${newRole.name}`);
+        if (accessChanged) changes.push("workspace assignments updated");
+        if (passwordReset) changes.push("password reset by administrator");
+
+        tasks.push(
+          createNotification({
+            userId: targetUser.id,
+            title: "Account Permissions or Security Updated",
+            message: `${auth.user.name} updated your account: ${changes.join(", ")}.`,
+            category: "SECURITY",
+            severity: "WARNING",
+            actionUrl: "/profile",
+            metadata: {
+              roleChanged,
+              accessChanged,
+              passwordReset,
+              updatedBy: auth.user.name,
+            },
+          })
+        );
+      }
+
+      if (statusChanged && !data.isActive) {
+        tasks.push(
+          notifyUsersByPermission({
+            permissionKey: "admin.users.view",
+            excludeUserId: auth.user.id,
+            title: "User Account Deactivated",
+            message: `${auth.user.name} deactivated ${data.name} and revoked ${revokedSessions} active session(s).`,
+            category: "ADMIN",
+            severity: "WARNING",
+            actionUrl: "/admin/users",
+            metadata: {
+              targetUserId: targetUser.id,
+              revokedSessions,
+            },
+          })
+        );
+      }
+
+      if (tasks.length > 0) {
+        await Promise.all(tasks);
+      }
+    });
+
     revalidatePath("/admin/users");
     revalidatePath("/admin/audit-logs");
 
@@ -517,6 +605,24 @@ export async function toggleUserStatusAction(
       },
       reqInfo,
     });
+
+    if (!nextActive) {
+      await safeNotify(() =>
+        notifyUsersByPermission({
+          permissionKey: "admin.users.view",
+          excludeUserId: auth.user.id,
+          title: "User Account Deactivated",
+          message: `${auth.user.name} deactivated ${targetUser.name} and terminated ${revokedSessions} active session(s).`,
+          category: "ADMIN",
+          severity: "WARNING",
+          actionUrl: "/admin/users",
+          metadata: {
+            targetUserId: targetUser.id,
+            revokedSessions,
+          },
+        })
+      );
+    }
 
     revalidatePath("/admin/users");
     revalidatePath("/admin/audit-logs");

@@ -8,6 +8,7 @@ import {
   verifyPassword,
 } from "@/lib/auth";
 import { getRequestMetadata, logAuditEvent } from "@/lib/audit";
+import { notifyUsersByPermission, safeNotify } from "@/lib/notifications";
 import { getFirstAllowedWorkspacePath } from "@/lib/rbac";
 import type { ActionResult, WorkspaceSummary } from "@/types";
 
@@ -213,6 +214,23 @@ export async function loginAction(
     });
 
     if (shouldLock) {
+      await safeNotify(() =>
+        notifyUsersByPermission({
+          permissionKey: "admin.audit.view",
+          title: "Account Locked After Failed Logins",
+          message: `${user.name} (${user.email}) was locked for ${LOCK_DURATION_MINUTES} minutes after ${nextAttempts} consecutive failed sign-in attempts.`,
+          category: "SECURITY",
+          severity: "CRITICAL",
+          actionUrl: "/admin/audit-logs",
+          metadata: {
+            lockedUserId: user.id,
+            email: user.email,
+            failedLoginAttempts: nextAttempts,
+            ipAddress: reqInfo.ipAddress,
+          },
+        })
+      );
+
       return {
         success: false,
         error: `Too many failed login attempts. Your account has been locked for ${LOCK_DURATION_MINUTES} minutes.`,

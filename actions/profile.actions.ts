@@ -13,6 +13,7 @@ import {
 } from "@/lib/auth";
 import { AuthGuardError, requireActionAuth } from "@/lib/rbac";
 import { getRequestMetadata, logAuditEvent } from "@/lib/audit";
+import { createNotification, safeNotify } from "@/lib/notifications";
 import type { ActionResult } from "@/types";
 
 const changePasswordSchema = z
@@ -122,6 +123,20 @@ export async function changeOwnPasswordAction(
       },
       reqInfo,
     });
+
+    await safeNotify(() =>
+      createNotification({
+        userId: auth.user.id,
+        title: "Password Updated Successfully",
+        message: `Your account password was changed and ${revokedCount} previous session(s) were revoked.`,
+        category: "SECURITY",
+        severity: "SUCCESS",
+        actionUrl: "/profile",
+        metadata: {
+          revokedPreviousSessions: revokedCount,
+        },
+      })
+    );
 
     revalidatePath("/profile");
     revalidatePath("/admin/audit-logs");

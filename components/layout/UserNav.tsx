@@ -40,7 +40,7 @@ export function UserNav({ name, email, roleName }: UserNavProps) {
           type="button"
           className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-left transition-colors hover:bg-slate-50 cursor-pointer"
         >
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0F172A] text-xs font-semibold text-white">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-gradient text-xs font-semibold text-white">
             {getInitials(name)}
           </div>
           <div className="hidden sm:block min-w-0">
@@ -59,9 +59,12 @@ export function UserNav({ name, email, roleName }: UserNavProps) {
         <DropdownMenuLabel className="normal-case tracking-normal font-normal">
           <p className="text-sm font-semibold text-slate-900">{name}</p>
           <p className="text-xs text-slate-500 truncate">{email}</p>
-          <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
+          <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[#0062FF]">
             <ShieldCheck className="h-3 w-3" />
             {roleName}
+          </p>
+          <p className="mt-1.5 md:hidden inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 font-tabular">
+            FY 2026–27 · BDT (৳)
           </p>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />

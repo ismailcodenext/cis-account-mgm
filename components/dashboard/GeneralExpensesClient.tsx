@@ -5,7 +5,6 @@ import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowLeft } from "lucide-react";
 import { DataTable } from "@/components/shared/DataTable";
-import { DemoBanner } from "@/components/shared/DemoBanner";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -122,15 +121,14 @@ export function GeneralExpensesClient({
   );
 
   return (
-    <div>
-      <DemoBanner />
+    <div className="animate-fade-up">
       <PageHeader
-        title="General Administrative Expenses (Part B)"
-        description="Central Head Office non-project administrative expenditure deducted in the GENERAL Mother Variance calculation."
+        title="General Administrative Expenses"
+        description="Central Head Office non-project administrative expenditure deducted in the consolidated General Variance calculation."
         badge={`Total: ${formatBDT(filteredTotal)}`}
         badgeVariant="amber"
         actions={
-          <Button variant="outline" asChild>
+          <Button variant="outline" asChild className="rounded-xl">
             <Link href="/general">
               <ArrowLeft className="h-4 w-4" />
               Back to GENERAL Overview
@@ -143,10 +141,39 @@ export function GeneralExpensesClient({
         columns={columns}
         data={filtered}
         searchPlaceholder="Search voucher, category, particulars, or TrxID/Cheque..."
+        renderMobileCard={(item) => (
+          <div className="space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-slate-950">
+                  {item.category}
+                </p>
+                <p className="mt-0.5 text-xs text-slate-500 leading-snug">
+                  {item.particulars}
+                </p>
+              </div>
+              <p className="font-heading text-base font-bold text-slate-950 font-tabular whitespace-nowrap shrink-0">
+                {formatBDT(item.amount)}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge variant="outline" className="text-[11px]">
+                {item.paymentMode}
+              </Badge>
+              <StatusBadge status={item.status} />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-[11px] text-slate-500">
+              <span className="font-mono">
+                {item.date} · {item.voucherNo} · {item.reference}
+              </span>
+              <span>Approved: {item.approvedBy}</span>
+            </div>
+          </div>
+        )}
         toolbarExtra={
           <>
             <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="w-[210px]">
+              <SelectTrigger className="w-full sm:w-[210px]">
                 <SelectValue placeholder="All Expense Heads" />
               </SelectTrigger>
               <SelectContent>
@@ -160,7 +187,7 @@ export function GeneralExpensesClient({
             </Select>
 
             <Select value={modeFilter} onValueChange={setModeFilter}>
-              <SelectTrigger className="w-[155px]">
+              <SelectTrigger className="w-full sm:w-[155px]">
                 <SelectValue placeholder="Payment Mode" />
               </SelectTrigger>
               <SelectContent>

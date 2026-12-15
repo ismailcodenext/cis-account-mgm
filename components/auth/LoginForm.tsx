@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -8,19 +8,16 @@ import { z } from "zod";
 import {
   AlertCircle,
   ArrowRight,
-  CheckCircle2,
+  ChevronDown,
   Eye,
   EyeOff,
-  FolderLock,
   Loader2,
   Lock,
-  ShieldCheck,
+  Mail,
   Sparkles,
-  Users,
 } from "lucide-react";
 import { loginAction } from "@/actions/auth.actions";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 const loginFormSchema = z.object({
@@ -33,89 +30,65 @@ const loginFormSchema = z.object({
 
 type LoginFormValues = z.infer<typeof loginFormSchema>;
 
-interface DemoAccountShortcut {
-  roleLabel: string;
-  shortLabel: string;
+interface DemoRoleOption {
+  label: string;
   email: string;
   password: string;
-  scopeBadge: string;
-  accentClasses: string;
-  icon: "admin" | "manager" | "accountant" | "hr" | "auditor";
+  scope: string;
+  dotClass: string;
 }
 
-const DEMO_ACCOUNTS: DemoAccountShortcut[] = [
+const DEMO_ROLES: DemoRoleOption[] = [
   {
-    roleLabel: "Admin",
-    shortLabel: "Admin",
+    label: "Admin",
     email: "admin@cis-bd.org",
     password: "CisAdmin@2026!",
-    scopeBadge: "All + Admin",
-    accentClasses: "bg-[#0F172A] text-emerald-400 border-slate-800",
-    icon: "admin",
+    scope: "All Workspaces",
+    dotClass: "bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.75)]",
   },
   {
-    roleLabel: "Accounts Manager",
-    shortLabel: "Accounts Mgr",
+    label: "Accounts Manager",
     email: "manager@cis-bd.org",
     password: "CisManager@2026!",
-    scopeBadge: "Checker · 4",
-    accentClasses: "bg-blue-50 text-blue-700 border-blue-200",
-    icon: "manager",
+    scope: "Checker & Treasury",
+    dotClass: "bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.75)]",
   },
   {
-    roleLabel: "Project Accountant",
-    shortLabel: "NPF Accountant",
+    label: "NPF Accountant",
     email: "npf.accountant@cis-bd.org",
     password: "CisNpf@2026!",
-    scopeBadge: "NPF Only",
-    accentClasses: "bg-amber-50 text-amber-700 border-amber-200",
-    icon: "accountant",
+    scope: "NPF Project Only",
+    dotClass: "bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.75)]",
   },
   {
-    roleLabel: "HR / Admin Officer",
-    shortLabel: "HR / Admin",
+    label: "HR / Admin",
     email: "hr@cis-bd.org",
     password: "CisHr@2026!",
-    scopeBadge: "GEN + NPF",
-    accentClasses: "bg-slate-100 text-slate-700 border-slate-200",
-    icon: "hr",
+    scope: "Staff & Payroll",
+    dotClass: "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]",
   },
   {
-    roleLabel: "External Auditor",
-    shortLabel: "Ext. Auditor",
+    label: "External Auditor",
     email: "auditor@cis-bd.org",
     password: "CisAudit@2026!",
-    scopeBadge: "Read-Only",
-    accentClasses: "bg-indigo-50 text-indigo-700 border-indigo-200",
-    icon: "auditor",
+    scope: "Read-Only Access",
+    dotClass: "bg-indigo-400 shadow-[0_0_8px_rgba(129,140,248,0.75)]",
   },
 ];
-
-function ShortcutIcon({ type }: { type: DemoAccountShortcut["icon"] }) {
-  switch (type) {
-    case "admin":
-      return <ShieldCheck className="h-3.5 w-3.5" />;
-    case "manager":
-      return <CheckCircle2 className="h-3.5 w-3.5" />;
-    case "accountant":
-      return <FolderLock className="h-3.5 w-3.5" />;
-    case "hr":
-      return <Users className="h-3.5 w-3.5" />;
-    case "auditor":
-      return <Eye className="h-3.5 w-3.5" />;
-  }
-}
 
 export function LoginForm({ nextPath }: { nextPath?: string }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [activeShortcutEmail, setActiveShortcutEmail] = useState<string | null>(
-    null
-  );
+  const [activeDemoRole, setActiveDemoRole] = useState<string | null>(null);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [openUpward, setOpenUpward] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
-  const showDemoShortcuts =
+  const dropdownContainerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const showQuickLogin =
     process.env.NEXT_PUBLIC_HIDE_DEMO_SHORTCUTS !== "true";
 
   const {
@@ -131,7 +104,36 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
     },
   });
 
-  const performLogin = (identifier: string, password: string) => {
+  // Close quick-login dropdown on outside click, Escape, or viewport resize
+  useEffect(() => {
+    if (!dropdownOpen) return;
+
+    const handleMouseDown = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      if (target && !dropdownContainerRef.current?.contains(target)) {
+        setDropdownOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setDropdownOpen(false);
+      }
+    };
+
+    const handleResize = () => setDropdownOpen(false);
+
+    document.addEventListener("mousedown", handleMouseDown);
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("resize", handleResize);
+    return () => {
+      document.removeEventListener("mousedown", handleMouseDown);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("resize", handleResize);
+    };
+  }, [dropdownOpen]);
+
+  const executeLogin = (identifier: string, password: string) => {
     setServerError(null);
     startTransition(async () => {
       const result = await loginAction({
@@ -141,7 +143,7 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
       });
 
       if (!result.success) {
-        setActiveShortcutEmail(null);
+        setActiveDemoRole(null);
         setServerError(result.error ?? "Authentication failed.");
         return;
       }
@@ -152,16 +154,28 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
   };
 
   const onSubmit = (values: LoginFormValues) => {
-    setActiveShortcutEmail(null);
-    performLogin(values.identifier, values.password);
+    setActiveDemoRole(null);
+    setDropdownOpen(false);
+    executeLogin(values.identifier, values.password);
   };
 
-  const handleOneClickLogin = (account: DemoAccountShortcut) => {
+  const handleToggleDropdown = () => {
     if (isPending) return;
-    setValue("identifier", account.email, { shouldValidate: false });
-    setValue("password", account.password, { shouldValidate: false });
-    setActiveShortcutEmail(account.email);
-    performLogin(account.email, account.password);
+    if (!dropdownOpen && triggerRef.current) {
+      const rect = triggerRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      setOpenUpward(spaceBelow < 260);
+    }
+    setDropdownOpen((prev) => !prev);
+  };
+
+  const handleSelectDemoRole = (role: DemoRoleOption) => {
+    if (isPending) return;
+    setDropdownOpen(false);
+    setValue("identifier", role.email, { shouldValidate: false });
+    setValue("password", role.password, { shouldValidate: false });
+    setActiveDemoRole(role.label);
+    executeLogin(role.email, role.password);
   };
 
   return (
@@ -170,44 +184,61 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
         {serverError && (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700"
+            className="animate-fade-up flex items-start gap-2.5 rounded-xl border border-rose-400/40 bg-rose-950/55 px-3.5 py-2.5 text-xs font-medium text-rose-100 backdrop-blur-md"
           >
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-300" />
             <span>{serverError}</span>
           </div>
         )}
 
+        {/* Dark-Frosted Glass Email / Username Input */}
         <div className="space-y-1.5">
-          <Label htmlFor="identifier">Email or Username</Label>
-          <Input
-            id="identifier"
-            type="text"
-            autoComplete="username"
-            placeholder="admin@cis-bd.org or admin"
-            disabled={isPending}
-            {...register("identifier")}
-          />
+          <Label
+            htmlFor="identifier"
+            className="text-xs font-medium text-white/85"
+          >
+            Email or Username
+          </Label>
+          <div className="group relative flex items-center rounded-xl border border-white/25 bg-white/[0.12] backdrop-blur-md transition-all duration-200 hover:bg-white/[0.16] focus-within:border-sky-300/80 focus-within:bg-white/[0.20] focus-within:ring-4 focus-within:ring-sky-400/20">
+            <Mail className="pointer-events-none ml-3.5 h-4 w-4 shrink-0 text-white/70 transition-colors duration-200 group-focus-within:text-sky-300" />
+            <input
+              id="identifier"
+              type="text"
+              autoComplete="username"
+              placeholder="name@cis-bd.org"
+              disabled={isPending}
+              className="glass-input h-11 w-full bg-transparent px-3 text-sm text-white placeholder:text-white/55 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              {...register("identifier")}
+            />
+          </div>
           {errors.identifier && (
-            <p className="text-xs text-red-600">{errors.identifier.message}</p>
+            <p className="text-xs text-rose-300">{errors.identifier.message}</p>
           )}
         </div>
 
+        {/* Dark-Frosted Glass Password Input */}
         <div className="space-y-1.5">
-          <Label htmlFor="password">Password</Label>
-          <div className="relative">
-            <Input
+          <Label
+            htmlFor="password"
+            className="text-xs font-medium text-white/85"
+          >
+            Password
+          </Label>
+          <div className="group relative flex items-center rounded-xl border border-white/25 bg-white/[0.12] backdrop-blur-md transition-all duration-200 hover:bg-white/[0.16] focus-within:border-sky-300/80 focus-within:bg-white/[0.20] focus-within:ring-4 focus-within:ring-sky-400/20">
+            <Lock className="pointer-events-none ml-3.5 h-4 w-4 shrink-0 text-white/70 transition-colors duration-200 group-focus-within:text-sky-300" />
+            <input
               id="password"
               type={showPassword ? "text" : "password"}
               autoComplete="current-password"
               placeholder="Enter your password"
               disabled={isPending}
-              className="pr-10"
+              className="glass-input h-11 w-full bg-transparent px-3 pr-10 text-sm text-white placeholder:text-white/55 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
               {...register("password")}
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-white/70 transition-colors duration-150 hover:bg-white/15 hover:text-sky-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/40 cursor-pointer"
               aria-label={showPassword ? "Hide password" : "Show password"}
             >
               {showPassword ? (
@@ -218,83 +249,118 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
             </button>
           </div>
           {errors.password && (
-            <p className="text-xs text-red-600">{errors.password.message}</p>
+            <p className="text-xs text-rose-300">{errors.password.message}</p>
           )}
         </div>
 
-        <Button type="submit" className="w-full h-10" disabled={isPending}>
-          {isPending && !activeShortcutEmail ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Verifying Credentials...
-            </>
-          ) : (
-            <>
-              <Lock className="h-4 w-4" />
-              Sign In to Workspace
-            </>
-          )}
+        {/* Liquid-Glass Vivid CodeNext Blue Gradient Sign In Button */}
+        <Button
+          type="submit"
+          disabled={isPending}
+          className="group relative mt-1 h-11 w-full rounded-xl btn-brand-gradient border-white/35 text-sm font-semibold text-white shadow-[0_12px_32px_-6px_rgba(14,116,244,0.6)]"
+        >
+          {/* Hover Diagonal Glass Shimmer Sweep */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-[320%]"
+          />
+          <span className="relative z-10 inline-flex items-center gap-2">
+            {isPending && !activeDemoRole ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Signing in...
+              </>
+            ) : (
+              <>
+                <span>Sign In</span>
+                <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+              </>
+            )}
+          </span>
         </Button>
       </form>
 
-      {/* Compact 1-Click Demo Role Shortcuts */}
-      {showDemoShortcuts && (
-        <div className="space-y-2.5 pt-0.5">
-          <div className="relative flex items-center justify-center">
-            <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t border-slate-200" />
-            </div>
-            <span className="relative inline-flex items-center gap-1.5 bg-white px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-              <Sparkles className="h-3 w-3 text-amber-500" />
-              One-Click Demo Access
+      {/* Compact Quick Login Glassmorphic Dropdown */}
+      {showQuickLogin && (
+        <div className="space-y-3 pt-0.5">
+          <div className="flex items-center gap-3">
+            <span className="h-px flex-1 bg-white/15" />
+            <span className="text-[11px] font-medium tracking-wide text-white/60">
+              Quick Access
             </span>
+            <span className="h-px flex-1 bg-white/15" />
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {DEMO_ACCOUNTS.map((account) => {
-              const isLoadingThis =
-                isPending && activeShortcutEmail === account.email;
-              return (
-                <button
-                  key={account.email}
-                  type="button"
-                  disabled={isPending}
-                  title={`Sign in as ${account.roleLabel} (${account.email})`}
-                  onClick={() => handleOneClickLogin(account)}
-                  className="group flex flex-col justify-between rounded-lg border border-slate-200/90 bg-slate-50/70 p-2.5 text-left transition-all hover:border-[#0F172A] hover:bg-white hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
-                >
-                  <div className="flex items-center justify-between gap-1.5">
-                    <div
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border ${account.accentClasses}`}
-                    >
-                      <ShortcutIcon type={account.icon} />
-                    </div>
-                    {isLoadingThis ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-700" />
-                    ) : (
-                      <ArrowRight className="h-3 w-3 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-900" />
-                    )}
-                  </div>
-                  <div className="mt-2 min-w-0">
-                    <p className="truncate text-xs font-semibold text-slate-900 leading-tight">
-                      {account.shortLabel}
-                    </p>
-                    <p className="mt-0.5 truncate text-[10px] font-medium text-slate-500">
-                      {account.scopeBadge}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
+          <div ref={dropdownContainerRef} className="relative">
+            <button
+              ref={triggerRef}
+              type="button"
+              disabled={isPending}
+              aria-haspopup="menu"
+              aria-expanded={dropdownOpen}
+              onClick={handleToggleDropdown}
+              className="flex h-10 w-full items-center justify-between gap-2 rounded-xl border border-white/22 bg-white/[0.10] px-3.5 text-xs font-medium text-white/90 backdrop-blur-md transition-all duration-150 hover:border-white/35 hover:bg-white/[0.16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/40 disabled:cursor-not-allowed disabled:opacity-65 cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2 truncate">
+                {isPending && activeDemoRole ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-sky-300" />
+                    <span className="truncate">
+                      Signing in as {activeDemoRole}...
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-sky-300" />
+                    <span className="truncate">Quick Sign-In</span>
+                  </>
+                )}
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-white/70 transition-transform duration-200 ${
+                  dropdownOpen ? "rotate-180 text-sky-300" : ""
+                }`}
+              />
+            </button>
+
+            {dropdownOpen && (
+              <div
+                role="menu"
+                aria-label="Quick Sign-In Accounts"
+                className={`animate-dropdown-in absolute inset-x-0 z-50 max-h-[260px] overflow-y-auto rounded-2xl border border-white/25 bg-[#06183D]/90 p-1.5 shadow-[0_24px_60px_-10px_rgba(2,8,23,0.78)] ring-1 ring-inset ring-white/12 backdrop-blur-2xl ${
+                  openUpward ? "bottom-full mb-2" : "top-full mt-2"
+                }`}
+              >
+                <ul className="space-y-0.5">
+                  {DEMO_ROLES.map((role) => (
+                    <li key={role.email} role="none">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={isPending}
+                        onClick={() => handleSelectDemoRole(role)}
+                        className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors duration-150 hover:bg-white/[0.14] focus-visible:bg-white/[0.16] focus-visible:outline-none disabled:opacity-50 cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`h-2 w-2 shrink-0 rounded-full ${role.dotClass}`}
+                          />
+                          <span className="truncate text-xs font-semibold text-white">
+                            {role.label}
+                          </span>
+                        </span>
+                        <span className="shrink-0 rounded-md border border-white/12 bg-white/[0.08] px-2 py-0.5 text-[10px] font-medium text-white/75">
+                          {role.scope}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         </div>
       )}
-
-      <p className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-[11px] leading-relaxed text-slate-500">
-        <span className="font-semibold text-slate-700">Security:</span> Accounts
-        lock for 15 min after 5 failed attempts. All logins create live MySQL
-        sessions &amp; audit logs.
-      </p>
     </div>
   );
 }

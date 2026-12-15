@@ -399,6 +399,7 @@ async function main() {
   console.log(`  ✔ Upserted ${roleMap.size} canonical system roles with permissions.`);
 
   // 5. Upsert Demo Users & Project Access
+  const userMap = new Map<string, string>();
   for (const userDef of DEMO_USERS_SEED) {
     const roleId = roleMap.get(userDef.roleSlug);
     if (!roleId) continue;
@@ -427,6 +428,7 @@ async function main() {
         mustChangePassword: false,
       },
     });
+    userMap.set(user.email, user.id);
 
     const desiredProjectIds = userDef.projectCodes
       .map((code) => projectMap.get(code))
@@ -469,6 +471,213 @@ async function main() {
       },
     });
   }
+
+  // 7. Seed initial workspace-scoped notifications (100% idempotent per user)
+  const generalProjectId = projectMap.get("GENERAL") ?? null;
+  const npfProjectId = projectMap.get("NPF") ?? null;
+  const dfatProjectId = projectMap.get("DFAT") ?? null;
+  const nowMs = Date.now();
+  const minutesAgo = (mins: number) => new Date(nowMs - mins * 60 * 1000);
+
+  const starterNotificationsByEmail: Record<
+    string,
+    Array<{
+      projectId: string | null;
+      title: string;
+      message: string;
+      category: string;
+      severity: string;
+      actionUrl: string | null;
+      isRead?: boolean;
+      readAt?: Date | null;
+      createdAt: Date;
+    }>
+  > = {
+    "admin@cis-bd.org": [
+      {
+        projectId: generalProjectId,
+        title: "Overdue Cheque Clearance (>3 Days)",
+        message:
+          "Issued cheques in the consolidated treasury queue have exceeded the 3-day bank clearing window and require review.",
+        category: "TREASURY",
+        severity: "CRITICAL",
+        actionUrl: "/general#pending-cheques",
+        createdAt: minutesAgo(14),
+      },
+      {
+        projectId: generalProjectId,
+        title: "Treasury & MFS Liquidity Check",
+        message:
+          "Verify daily bKash, Nagad, Rocket, and bank liquidity balances across Head Office and field center channels.",
+        category: "TREASURY",
+        severity: "WARNING",
+        actionUrl: "/general#liquidity-summary",
+        createdAt: minutesAgo(58),
+      },
+      {
+        projectId: null,
+        title: "Security & Audit Governance Active",
+        message:
+          "All user role updates, session revocations, and failed authentication lockouts are being recorded in the audit log.",
+        category: "SECURITY",
+        severity: "INFO",
+        actionUrl: "/admin/audit-logs",
+        createdAt: minutesAgo(185),
+      },
+      {
+        projectId: npfProjectId,
+        title: "NPF Voucher Queue Ready for Review",
+        message:
+          "NPF project draft vouchers have been prepared for supervisory check across Mirpur, Gazipur, and Narayanganj centers.",
+        category: "APPROVAL",
+        severity: "SUCCESS",
+        actionUrl: "/projects/npf/voucher",
+        isRead: true,
+        readAt: minutesAgo(120),
+        createdAt: minutesAgo(360),
+      },
+    ],
+    "manager@cis-bd.org": [
+      {
+        projectId: generalProjectId,
+        title: "Overdue Cheque Clearance Alert",
+        message:
+          "Pending cheques exceeding 3 banking days are flagged under GENERAL Treasury for immediate follow-up.",
+        category: "TREASURY",
+        severity: "CRITICAL",
+        actionUrl: "/general#pending-cheques",
+        createdAt: minutesAgo(18),
+      },
+      {
+        projectId: generalProjectId,
+        title: "Multi-Channel Reconciliation Reminder",
+        message:
+          "Review cash-in-transit and MFS settlement batches against consolidated bank balances.",
+        category: "TREASURY",
+        severity: "WARNING",
+        actionUrl: "/general#liquidity-summary",
+        createdAt: minutesAgo(75),
+      },
+      {
+        projectId: dfatProjectId,
+        title: "DFAT Project Vouchers Awaiting Approval",
+        message:
+          "Program disbursement vouchers under DFAT centers are queued for Accounts Manager verification.",
+        category: "APPROVAL",
+        severity: "INFO",
+        actionUrl: "/projects/dfat/voucher",
+        createdAt: minutesAgo(210),
+      },
+    ],
+    "npf.accountant@cis-bd.org": [
+      {
+        projectId: npfProjectId,
+        title: "NPF Draft Vouchers Pending Review",
+        message:
+          "Double-check supporting invoices and center codes on open NPF vouchers before checker submission.",
+        category: "APPROVAL",
+        severity: "INFO",
+        actionUrl: "/projects/npf/voucher",
+        createdAt: minutesAgo(22),
+      },
+      {
+        projectId: npfProjectId,
+        title: "NPF Field Advance Adjustment Due",
+        message:
+          "Outstanding field imprest advances for NPF centers require supporting bills and settlement entries.",
+        category: "TREASURY",
+        severity: "WARNING",
+        actionUrl: "/projects/npf/advance",
+        createdAt: minutesAgo(110),
+      },
+      {
+        projectId: npfProjectId,
+        title: "NPF Cashbook Closing Synchronized",
+        message:
+          "Daily NPF cashbook opening and closing balances are aligned with center petty cash records.",
+        category: "SYSTEM",
+        severity: "SUCCESS",
+        actionUrl: "/projects/npf/cashbook",
+        isRead: true,
+        readAt: minutesAgo(240),
+        createdAt: minutesAgo(420),
+      },
+    ],
+    "hr@cis-bd.org": [
+      {
+        projectId: npfProjectId,
+        title: "NPF Staff Payroll Preparation Open",
+        message:
+          "Monthly staff roster, allowances, and payroll schedules for NPF centers are ready for HR verification.",
+        category: "APPROVAL",
+        severity: "INFO",
+        actionUrl: "/projects/npf/staff-payroll",
+        createdAt: minutesAgo(35),
+      },
+      {
+        projectId: null,
+        title: "Review Account Security & Sessions",
+        message:
+          "Keep your password rotated and inspect active browser sessions regularly from Account Security.",
+        category: "SECURITY",
+        severity: "INFO",
+        actionUrl: "/profile",
+        createdAt: minutesAgo(290),
+      },
+    ],
+    "auditor@cis-bd.org": [
+      {
+        projectId: generalProjectId,
+        title: "Consolidated Financial Overview Available",
+        message:
+          "Read-only access is enabled for FY 2026–27 consolidated income, expenditure, and variance reviews.",
+        category: "SYSTEM",
+        severity: "INFO",
+        actionUrl: "/general",
+        createdAt: minutesAgo(40),
+      },
+      {
+        projectId: npfProjectId,
+        title: "NPF Trial Balance Ready for Inspection",
+        message:
+          "Verify debit and credit ledger equilibrium across NPF accounts in the Trial Balance module.",
+        category: "SYSTEM",
+        severity: "SUCCESS",
+        actionUrl: "/projects/npf/trial-balance",
+        createdAt: minutesAgo(195),
+      },
+    ],
+  };
+
+  let seededNotificationCount = 0;
+  for (const [email, items] of Object.entries(starterNotificationsByEmail)) {
+    const userId = userMap.get(email);
+    if (!userId || items.length === 0) continue;
+
+    const existingCount = await prisma.notification.count({
+      where: { userId },
+    });
+    if (existingCount === 0) {
+      await prisma.notification.createMany({
+        data: items.map((item) => ({
+          userId,
+          projectId: item.projectId,
+          title: item.title,
+          message: item.message,
+          category: item.category,
+          severity: item.severity,
+          actionUrl: item.actionUrl,
+          isRead: item.isRead ?? false,
+          readAt: item.readAt ?? null,
+          createdAt: item.createdAt,
+        })),
+      });
+      seededNotificationCount += items.length;
+    }
+  }
+  console.log(
+    `  ✔ Seeded ${seededNotificationCount} starter workspace-scoped notification(s).`
+  );
 
   console.log("\n==============================================================");
   console.log("  CIS Accounts Phase 1 Seed Completed Successfully");

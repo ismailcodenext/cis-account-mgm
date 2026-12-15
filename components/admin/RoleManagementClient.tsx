@@ -162,8 +162,8 @@ export function RoleManagementClient({
     <div>
       <PageHeader
         title="Roles & Permissions"
-        description="Configure RBAC roles and granular Module × Action permission matrices persisted in MySQL."
-        badge="Live MySQL"
+        description="Configure RBAC roles and granular Module × Action permission matrices across workspaces."
+        badge="Role Governance"
         badgeVariant="emerald"
         actions={
           canCreate ? (
@@ -201,9 +201,9 @@ export function RoleManagementClient({
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Role Directory */}
-        <div className="xl:col-span-4 space-y-2.5">
+        <div className="lg:col-span-4 space-y-2.5 min-w-0">
           <div className="flex items-center justify-between px-1">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Configured Roles ({roles.length})
@@ -216,9 +216,9 @@ export function RoleManagementClient({
               <div
                 key={role.id}
                 onClick={() => selectRoleForEdit(role)}
-                className={`rounded-xl border p-4 transition-all cursor-pointer ${
+                className={`rounded-xl border p-4 transition-all duration-150 cursor-pointer ${
                   isSelected
-                    ? "border-[#0F172A] bg-white shadow-sm ring-1 ring-[#0F172A]/10"
+                    ? "border-[#0062FF] bg-white shadow-sm ring-1 ring-[#0062FF]/15"
                     : "border-slate-200 bg-white/80 hover:border-slate-300"
                 }`}
               >
@@ -227,7 +227,7 @@ export function RoleManagementClient({
                     <div className="flex items-center gap-2">
                       <ShieldCheck
                         className={`h-4 w-4 ${
-                          isSelected ? "text-[#059669]" : "text-slate-400"
+                          isSelected ? "text-[#0062FF]" : "text-slate-400"
                         }`}
                       />
                       <span className="font-semibold text-sm text-slate-900">
@@ -267,7 +267,7 @@ export function RoleManagementClient({
         </div>
 
         {/* Right Role Editor & Permission Matrix */}
-        <div className="xl:col-span-8">
+        <div className="lg:col-span-8 min-w-0">
           <Card>
             <CardHeader className="border-b border-slate-100">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -400,7 +400,7 @@ export function RoleManagementClient({
         destructive
         loading={isPending}
         title={`Delete custom role "${deleteTarget?.name}"?`}
-        description="This action permanently deletes the custom role and its permission mappings from MySQL."
+        description="This action permanently deletes the custom role and its permission mappings."
         confirmLabel="Delete Role"
         onConfirm={handleDelete}
       />

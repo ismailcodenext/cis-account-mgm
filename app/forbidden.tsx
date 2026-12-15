@@ -54,7 +54,7 @@ export default async function ForbiddenPage() {
         <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
           <Link
             href={returnHref}
-            className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#1E293B] transition-colors"
+            className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-lg btn-brand-gradient px-4 py-2.5 text-sm font-medium text-white"
           >
             {auth ? (
               <>

@@ -226,7 +226,7 @@ export function ProfileClient({
             <CardHeader>
               <CardTitle>Identity &amp; Workspace Scope</CardTitle>
               <CardDescription>
-                Server-verified account profile from MySQL
+                Server-verified account profile &amp; workspace scope
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
@@ -387,15 +387,15 @@ export function ProfileClient({
         {/* Active Sessions Panel */}
         <div className="lg:col-span-7">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 border-b border-slate-100">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0 border-b border-slate-100">
               <div>
                 <CardTitle className="flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                  Active Database Sessions ({sessions.length})
+                  Active Sessions ({sessions.length})
                 </CardTitle>
                 <CardDescription className="mt-1">
-                  Sessions are verified against MySQL on every request. Revoke
-                  any unrecognized session immediately.
+                  Sessions are server-verified on every request. Revoke any
+                  unrecognized session immediately.
                 </CardDescription>
               </div>
               {otherSessionsCount > 0 && (

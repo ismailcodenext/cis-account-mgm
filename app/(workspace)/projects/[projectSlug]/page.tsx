@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  ArrowUpRight,
   BookOpen,
   Building,
   FileCheck2,
@@ -14,26 +15,33 @@ import {
   Wallet,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { hasPermission, requirePermission, requireProjectAccess } from "@/lib/rbac";
+import {
+  hasPermission,
+  requirePermission,
+  requireProjectAccess,
+} from "@/lib/rbac";
 import { getProjectSummary } from "@/lib/dummy-data";
-import { formatBDT } from "@/lib/money";
-import { DemoBanner } from "@/components/shared/DemoBanner";
-import { PageHeader } from "@/components/shared/PageHeader";
+import { formatBDT, toDecimal } from "@/lib/money";
+import { GlassSpotlightCard } from "@/components/dashboard/GlassSpotlightCard";
 import { KpiCard } from "@/components/dashboard/KpiCard";
 import { ProjectTrendChart } from "@/components/dashboard/ProjectComparisonChart";
 import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
 
 interface ProjectPageProps {
   params: Promise<{ projectSlug: string }>;
+}
+
+function safePercent(numerator: number, denominator: number): number {
+  if (denominator <= 0) return 0;
+  return Math.max(
+    0,
+    Math.min(
+      100,
+      Math.round(toDecimal(numerator).div(denominator).mul(100).toNumber())
+    )
+  );
 }
 
 export default async function ProjectOverviewPage({ params }: ProjectPageProps) {
@@ -50,6 +58,12 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
     Promise.resolve(getProjectSummary(workspace.slug)),
   ]);
 
+  const executionPct = safePercent(
+    summary.totalExpenditure,
+    summary.totalIncome
+  );
+  const activeCenterCount = centers.length || summary.activeCenters;
+
   const moduleShortcuts = [
     {
       title: "Cashbook",
@@ -57,6 +71,7 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
       href: `/projects/${workspace.slug}/cashbook`,
       icon: BookOpen,
       perm: "cashbook.view",
+      heroQuick: true,
     },
     {
       title: "Trial Balance",
@@ -64,6 +79,7 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
       href: `/projects/${workspace.slug}/trial-balance`,
       icon: Scale,
       perm: "trial_balance.view",
+      heroQuick: true,
     },
     {
       title: "General Ledger",
@@ -71,6 +87,7 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
       href: `/projects/${workspace.slug}/ledger`,
       icon: FileSpreadsheet,
       perm: "ledger.view",
+      heroQuick: false,
     },
     {
       title: "Voucher",
@@ -78,6 +95,7 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
       href: `/projects/${workspace.slug}/voucher`,
       icon: FileCheck2,
       perm: "voucher.view",
+      heroQuick: true,
     },
     {
       title: "Advance",
@@ -85,6 +103,7 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
       href: `/projects/${workspace.slug}/advance`,
       icon: Wallet,
       perm: "advance.view",
+      heroQuick: false,
     },
     {
       title: "Loan (Liability)",
@@ -92,6 +111,7 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
       href: `/projects/${workspace.slug}/loan`,
       icon: HandCoins,
       perm: "loan.view",
+      heroQuick: false,
     },
     {
       title: "Staff & Payroll",
@@ -99,25 +119,116 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
       href: `/projects/${workspace.slug}/staff-payroll`,
       icon: Users,
       perm: "staff_payroll.view",
+      heroQuick: true,
     },
   ].filter((m) => hasPermission(auth, m.perm));
 
+  const heroQuickLinks = moduleShortcuts.filter((m) => m.heroQuick);
+
   return (
-    <div className="space-y-6">
-      <DemoBanner />
+    <div className="space-y-6 animate-fade-up">
+      {/* CodeNext Blue Gradient Project Hero Strip (Unified Login Orbital DNA) */}
+      <section className="relative overflow-hidden rounded-3xl border border-white/25 bg-gradient-to-br from-[#1668E8] via-[#0F52CC] to-[#083696] p-6 sm:p-7 text-white shadow-[0_24px_60px_-16px_rgba(11,70,184,0.42)]">
+        {/* Specular Sheen */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-white/[0.04] to-white/[0.12]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-white/55 to-transparent"
+        />
 
-      <PageHeader
-        title={`${workspace.name} Workspace`}
-        description={
-          workspace.description ??
-          `Isolated fund accounting workspace for ${summary.donor}.`
-        }
-        badge={`Isolated Scope · ${workspace.code}`}
-        badgeVariant="emerald"
-      />
+        {/* Subtle Orbital Watermark */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-20 -top-24 h-[320px] w-[320px] opacity-[0.14]"
+        >
+          <svg
+            viewBox="0 0 320 320"
+            className="h-full w-full"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <g
+              className="animate-orbit-slow"
+              style={{ transformOrigin: "160px 160px" }}
+            >
+              <circle cx="160" cy="160" r="144" stroke="#FFFFFF" strokeWidth="1" />
+              <circle cx="261.8" cy="261.8" r="3" fill="#E0F2FE" />
+            </g>
+            <g
+              className="animate-orbit-reverse"
+              style={{ transformOrigin: "160px 160px" }}
+            >
+              <circle
+                cx="160"
+                cy="160"
+                r="108"
+                stroke="#BAE6FD"
+                strokeWidth="1"
+                strokeDasharray="4 7"
+              />
+            </g>
+          </svg>
+        </div>
 
-      {/* Primary KPI Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className="relative z-10 flex flex-col gap-5 @[960px]/main:flex-row @[960px]/main:items-center @[960px]/main:justify-between">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-lg border border-white/25 bg-white/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white backdrop-blur-md">
+                Isolated Scope · {workspace.code.replace(/_/g, " ")}
+              </span>
+              <span className="rounded-lg border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-sky-100">
+                {activeCenterCount} Active Centers
+              </span>
+            </div>
+            <h1 className="font-heading text-2xl sm:text-[28px] font-bold tracking-tight text-white">
+              {workspace.name}
+            </h1>
+            <p className="max-w-2xl text-sm text-sky-100/85">
+              {workspace.description ??
+                `Dedicated fund accounting and payroll workspace for ${summary.donor}.`}
+            </p>
+          </div>
+
+          <div className="shrink-0 rounded-2xl border border-white/30 bg-white/[0.15] px-5 py-4 ring-1 ring-inset ring-white/20 backdrop-blur-md">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-sky-100">
+              Net Project Balance
+            </p>
+            <p className="mt-1 font-heading text-2xl sm:text-[26px] font-extrabold tracking-tight text-white font-tabular whitespace-nowrap">
+              {formatBDT(summary.projectBalance)}
+            </p>
+            <p className="mt-1 text-[11px] text-sky-100/85 font-tabular">
+              Bank {formatBDT(summary.bankBalance)} · MFS{" "}
+              {formatBDT(summary.mfsBalance)}
+            </p>
+          </div>
+        </div>
+
+        {/* Quick Module Action Bar */}
+        {heroQuickLinks.length > 0 && (
+          <div className="relative z-10 mt-5 flex flex-wrap items-center gap-2 border-t border-white/15 pt-4">
+            {heroQuickLinks.map((mod) => {
+              const Icon = mod.icon;
+              return (
+                <Link
+                  key={mod.href}
+                  href={mod.href}
+                  className="group inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/[0.12] px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-md transition-all duration-150 hover:border-white/45 hover:bg-white/[0.22]"
+                >
+                  <Icon className="h-3.5 w-3.5 text-sky-100" />
+                  <span>{mod.title}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-sky-200 transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Container-Aware Elevated KPI Bento Grid */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 @[1080px]/main:grid-cols-3">
         <KpiCard
           title="Fund Received (Total Income)"
           value={formatBDT(summary.totalIncome)}
@@ -125,17 +236,18 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
           badge="Excludes Bank Loans"
           badgeVariant="emerald"
           accent="emerald"
-          icon={<TrendingUp className="h-4 w-4 text-emerald-600" />}
+          icon={<TrendingUp className="h-4 w-4" />}
         />
 
         <KpiCard
           title="Total Project Expenditure"
           value={formatBDT(summary.totalExpenditure)}
-          subtitle={`${Math.round(
-            (summary.totalExpenditure / summary.totalIncome) * 100
-          )}% budget execution YTD`}
-          accent="slate"
-          icon={<TrendingDown className="h-4 w-4 text-slate-700" />}
+          subtitle={`${executionPct}% budget execution YTD`}
+          badge={`${executionPct}% Executed`}
+          badgeVariant="blue"
+          accent="blue"
+          progressPercent={executionPct}
+          icon={<TrendingDown className="h-4 w-4" />}
         />
 
         <KpiCard
@@ -145,17 +257,17 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
           badge="Positive Surplus"
           badgeVariant="emerald"
           accent="emerald"
-          icon={<Wallet className="h-4 w-4 text-emerald-600" />}
+          icon={<Wallet className="h-4 w-4" />}
         />
 
         <KpiCard
           title="Active Health / Field Centers"
-          value={String(centers.length || summary.activeCenters)}
-          subtitle="Live centers registered in MySQL"
-          badge="Live DB"
+          value={String(activeCenterCount)}
+          subtitle="Registered active cost centers"
+          badge="Active Centers"
           badgeVariant="blue"
-          accent="slate"
-          icon={<Building className="h-4 w-4 text-slate-700" />}
+          accent="blue"
+          icon={<Building className="h-4 w-4" />}
         />
 
         <KpiCard
@@ -165,7 +277,7 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
           badge="Track Aging"
           badgeVariant="amber"
           accent="amber"
-          icon={<FileCheck2 className="h-4 w-4 text-amber-600" />}
+          icon={<FileCheck2 className="h-4 w-4" />}
         />
 
         <KpiCard
@@ -173,86 +285,98 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
           value={formatBDT(summary.bankLoanLiability)}
           subtitle="Working capital bridge & revolving loan"
           badge="Liability — Excluded from Income"
-          badgeVariant="indigo"
-          accent="indigo"
-          icon={<HandCoins className="h-4 w-4 text-indigo-600" />}
+          badgeVariant="red"
+          accent="red"
+          icon={<HandCoins className="h-4 w-4" />}
         />
       </div>
 
       {/* Charts + Expense Breakdown */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <Card className="xl:col-span-7">
-          <CardHeader>
-            <CardTitle>6-Month Fund Receipt vs Expenditure Trend</CardTitle>
-            <CardDescription>
-              Monthly inflow &amp; disbursement trajectory for {workspace.code}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ProjectTrendChart data={summary.monthlyTrend} />
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-1 gap-5 @[1080px]/main:grid-cols-12">
+        <GlassSpotlightCard className="@[1080px]/main:col-span-7 p-5 sm:p-6 min-w-0" hoverLift={false}>
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div>
+              <h2 className="font-heading text-base font-bold tracking-tight text-slate-950">
+                6-Month Fund Receipt vs Expenditure Trend
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Monthly inflow &amp; disbursement trajectory for{" "}
+                {workspace.code.replace(/_/g, " ")}
+              </p>
+            </div>
+            <Badge variant="blue" className="shrink-0">
+              BDT (৳)
+            </Badge>
+          </div>
+          <ProjectTrendChart data={summary.monthlyTrend} />
+        </GlassSpotlightCard>
 
-        <Card className="xl:col-span-5">
-          <CardHeader>
-            <CardTitle>Expenditure by Budget Head</CardTitle>
-            <CardDescription>
+        <GlassSpotlightCard className="@[1080px]/main:col-span-5 p-5 sm:p-6 min-w-0" hoverLift={false}>
+          <div className="mb-5">
+            <h2 className="font-heading text-base font-bold tracking-tight text-slate-950">
+              Expenditure by Budget Head
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
               Cumulative FY 2026–27 utilization breakdown
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
+            </p>
+          </div>
+          <div className="space-y-4">
             {summary.expenseBreakdown.map((item) => {
-              const pct = Math.round(
-                (item.amount / summary.totalExpenditure) * 100
-              );
+              const pct = safePercent(item.amount, summary.totalExpenditure);
               return (
                 <div key={item.category} className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-800">
+                    <span className="font-semibold text-slate-800">
                       {item.category}
                     </span>
-                    <span className="font-semibold text-slate-900 font-tabular">
+                    <span className="font-semibold text-slate-950 font-tabular">
                       {formatBDT(item.amount)}{" "}
-                      <span className="text-slate-400 font-normal">
+                      <span className="font-normal text-slate-400">
                         ({pct}%)
                       </span>
                     </span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/75">
                     <div
-                      className="h-full rounded-full bg-[#0F172A]"
+                      className="h-full rounded-full bg-gradient-to-r from-[#1668E8] to-[#06B6D4]"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
                 </div>
               );
             })}
-          </CardContent>
-        </Card>
+          </div>
+        </GlassSpotlightCard>
       </div>
 
-      {/* Live Centers Directory + Quick Module Launcher */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <Card className="xl:col-span-5">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>Assigned Field Centers</CardTitle>
-              <Badge variant="emerald">Live MySQL</Badge>
+      {/* Field Centers Directory + Module Launcher */}
+      <div className="grid grid-cols-1 gap-5 @[1080px]/main:grid-cols-12">
+        <GlassSpotlightCard className="@[1080px]/main:col-span-5 p-5 sm:p-6 min-w-0" hoverLift={false}>
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-heading text-base font-bold tracking-tight text-slate-950">
+                Assigned Field Centers
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Cost centers mapped under {workspace.name}
+              </p>
             </div>
-            <CardDescription>
-              Centers mapped under {workspace.name} for cost-center accounting
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2.5">
+            <Badge variant="emerald">Active Directory</Badge>
+          </div>
+
+          <div className="space-y-2.5">
             {centers.length > 0 ? (
               centers.map((center) => (
                 <div
                   key={center.id}
-                  className="flex items-start justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3"
+                  className="flex items-start justify-between gap-3 rounded-xl border border-slate-200/75 bg-white/75 p-3.5 transition-colors hover:border-[#1668E8]/35 hover:bg-white"
                 >
                   <div>
                     <div className="flex items-center gap-2">
-                      <Badge variant="secondary" className="font-mono text-[11px]">
+                      <Badge
+                        variant="secondary"
+                        className="font-mono text-[11px]"
+                      >
                         {center.code}
                       </Badge>
                       <span className="text-sm font-semibold text-slate-900">
@@ -273,49 +397,51 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
               ))
             ) : (
               <p className="text-xs text-slate-500">
-                No field centers seeded for this project yet.
+                No field centers assigned to this project yet.
               </p>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </GlassSpotlightCard>
 
-        <Card className="xl:col-span-7">
-          <CardHeader>
-            <CardTitle>Project Accounting &amp; Payroll Modules</CardTitle>
-            <CardDescription>
-              Jump directly to any authorized module inside {workspace.code}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {moduleShortcuts.map((mod) => {
-                const Icon = mod.icon;
-                return (
-                  <Link
-                    key={mod.href}
-                    href={mod.href}
-                    className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 transition-all hover:border-[#0F172A] hover:shadow-xs"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700 group-hover:bg-[#0F172A] group-hover:text-white transition-colors">
-                        <Icon className="h-4 w-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-slate-900">
-                          {mod.title}
-                        </p>
-                        <p className="text-xs text-slate-500 truncate">
-                          {mod.desc}
-                        </p>
-                      </div>
+        <GlassSpotlightCard className="@[1080px]/main:col-span-7 p-5 sm:p-6 min-w-0" hoverLift={false}>
+          <div className="mb-4">
+            <h2 className="font-heading text-base font-bold tracking-tight text-slate-950">
+              Project Accounting &amp; Payroll Modules
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Jump directly to any authorized module inside{" "}
+              {workspace.code.replace(/_/g, " ")}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {moduleShortcuts.map((mod) => {
+              const Icon = mod.icon;
+              return (
+                <Link
+                  key={mod.href}
+                  href={mod.href}
+                  className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white/80 p-3.5 transition-all duration-150 hover:border-[#1668E8]/45 hover:bg-white hover:shadow-md"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1668E8]/[0.09] text-[#1668E8] transition-all group-hover:bg-brand-gradient group-hover:text-white">
+                      <Icon className="h-4 w-4" />
                     </div>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-slate-900 transition-transform group-hover:translate-x-0.5" />
-                  </Link>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-900">
+                        {mod.title}
+                      </p>
+                      <p className="truncate text-xs text-slate-500">
+                        {mod.desc}
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-[#1668E8]" />
+                </Link>
+              );
+            })}
+          </div>
+        </GlassSpotlightCard>
       </div>
     </div>
   );

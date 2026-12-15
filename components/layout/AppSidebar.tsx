@@ -1,37 +1,60 @@
 "use client";
 
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   AlertTriangle,
   BookOpen,
+  Briefcase,
+  Building2,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsUpDown,
   FileCheck2,
   FileSpreadsheet,
+  FolderKanban,
   HandCoins,
+  KeyRound,
   Landmark,
+  Layers,
   LayoutDashboard,
+  Loader2,
+  Lock,
+  LogOut,
   Receipt,
   Scale,
   ScrollText,
   ShieldCheck,
+  User,
   UserCog,
   Users,
   Wallet,
   X,
 } from "lucide-react";
+import { logoutAction } from "@/actions/auth.actions";
+import { CisBrandMark } from "@/components/shared/CisBrandMark";
 import {
-  getAdminNavigation,
-  getGeneralNavigation,
-  getProjectNavigation,
-  type NavItem,
-  type NavSection,
+  buildSidebarNavigation,
+  type NavChildItem,
+  type NavIconName,
+  type NavNode,
 } from "@/config/navigation";
-import { hasAdminPermission } from "@/config/permissions";
-import { WorkspaceSwitcher } from "@/components/layout/WorkspaceSwitcher";
 import { cn } from "@/lib/utils";
 import type { WorkspaceSummary } from "@/types";
 
-const ICON_MAP: Record<NavItem["icon"], React.ComponentType<{ className?: string }>> = {
+const WORKSPACE_FLYOUT_ID = "__workspace_switcher__";
+
+const ICON_MAP: Record<NavIconName, React.ComponentType<{ className?: string }>> = {
   LayoutDashboard,
   Receipt,
   AlertTriangle,
@@ -46,138 +69,447 @@ const ICON_MAP: Record<NavItem["icon"], React.ComponentType<{ className?: string
   ShieldCheck,
   ScrollText,
   UserCog,
+  FolderKanban,
+  Layers,
+  Building2,
+  Briefcase,
+  User,
 };
+
+interface FlyoutState {
+  nodeId: string;
+  top: number;
+  caretTop: number;
+  pinned: boolean;
+}
+
+interface TooltipState {
+  label: string;
+  badge?: string;
+  top: number;
+}
 
 interface AppSidebarProps {
   workspaces: WorkspaceSummary[];
   permissions: string[];
   roleName: string;
+  isCollapsed: boolean;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
+}
+
+function getWorkspaceShortCode(ws: WorkspaceSummary): string {
+  if (ws.isGeneral || ws.code === "GENERAL") return "GEN";
+  if (ws.code === "NPF") return "NPF";
+  if (ws.code === "DANISH_TV") return "DTV";
+  if (ws.code === "DFAT") return "DFT";
+  return ws.code.replace(/[^A-Z0-9]/gi, "").slice(0, 3).toUpperCase();
+}
+
+function getWorkspaceHref(ws: WorkspaceSummary): string {
+  return ws.isGeneral ? "/general" : `/projects/${ws.slug}`;
+}
+
+function getWorkspaceLabel(ws: WorkspaceSummary): string {
+  return ws.isGeneral ? "GENERAL" : ws.name;
+}
+
+function isDirectLinkActive(href: string, pathname: string): boolean {
+  if (href.includes("#")) return false;
+  return pathname === href;
+}
+
+function isChildRouteActive(
+  child: NavChildItem,
+  pathname: string,
+  currentHash: string
+): boolean {
+  if (child.href.includes("#")) {
+    const [basePath, fragment] = child.href.split("#");
+    return pathname === basePath && currentHash === `#${fragment}`;
+  }
+  if (child.skipAutoDrill) {
+    return Boolean(child.isCurrentWorkspace);
+  }
+  return pathname === child.href || pathname.startsWith(`${child.href}/`);
+}
+
+function groupContainsActiveChild(
+  node: NavNode,
+  pathname: string,
+  currentHash: string
+): boolean {
+  if (!node.children) return false;
+  return node.children.some((child) => {
+    if (child.skipAutoDrill && !child.href.includes("#")) {
+      return false;
+    }
+    return isChildRouteActive(child, pathname, currentHash);
+  });
+}
+
+function findAutoDrillGroupId(items: NavNode[], pathname: string): string | null {
+  for (const node of items) {
+    if (!node.children) continue;
+    const matched = node.children.some(
+      (child) =>
+        !child.skipAutoDrill &&
+        (pathname === child.href || pathname.startsWith(`${child.href}/`))
+    );
+    if (matched) return node.id;
+  }
+  return null;
 }
 
 export function AppSidebar({
   workspaces,
   permissions,
-  roleName,
+  isCollapsed,
   mobileOpen = false,
   onCloseMobile,
 }: AppSidebarProps) {
   const pathname = usePathname();
-  const permSet = new Set(permissions);
-  const showAdminSection = hasAdminPermission(permissions);
+  const router = useRouter();
+  const [isLoggingOut, startLogoutTransition] = useTransition();
 
-  // Determine workspace context for dynamic sidebar navigation
-  const activeProjectSlug = pathname.startsWith("/projects/")
-    ? pathname.split("/")[2]
-    : null;
-  const isInGeneral = pathname.startsWith("/general");
+  const { items } = useMemo(
+    () => buildSidebarNavigation(pathname, workspaces, permissions),
+    [pathname, workspaces, permissions]
+  );
 
-  let workspaceSections: NavSection[] = [];
-  if (activeProjectSlug) {
-    workspaceSections = getProjectNavigation(activeProjectSlug);
-  } else if (isInGeneral) {
-    workspaceSections = getGeneralNavigation();
-  } else {
-    // When on /admin/* or /profile, show navigation for the user's primary workspace
-    const primary = workspaces.find((w) => w.isGeneral) ?? workspaces[0];
-    if (primary) {
-      workspaceSections = primary.isGeneral
-        ? getGeneralNavigation()
-        : getProjectNavigation(primary.slug);
+  // Authorized workspace context (strictly limited to `workspaces` / auth.allowedWorkspaces)
+  const primaryWorkspace = useMemo(
+    () => workspaces.find((w) => w.isGeneral) ?? workspaces[0] ?? null,
+    [workspaces]
+  );
+  const primaryHomeHref = primaryWorkspace
+    ? getWorkspaceHref(primaryWorkspace)
+    : "/";
+
+  const activeWorkspace = useMemo(() => {
+    if (pathname.startsWith("/projects/")) {
+      const slug = pathname.split("/")[2];
+      const match = workspaces.find((w) => w.slug === slug);
+      if (match) return match;
     }
-  }
+    if (pathname.startsWith("/general")) {
+      const gen = workspaces.find((w) => w.isGeneral);
+      if (gen) return gen;
+    }
+    return primaryWorkspace;
+  }, [pathname, workspaces, primaryWorkspace]);
 
-  const filterSection = (section: NavSection): NavSection => ({
-    ...section,
-    items: section.items.filter(
-      (item) => !item.permission || permSet.has(item.permission)
-    ),
-  });
+  const canSwitchWorkspaces = workspaces.length > 1;
 
-  const visibleWorkspaceSections = workspaceSections
-    .map(filterSection)
-    .filter((s) => s.items.length > 0);
+  // State 2: Active drill-down group id (auto-initialized when directly on a child route)
+  const [drillGroupId, setDrillGroupId] = useState<string | null>(() =>
+    findAutoDrillGroupId(items, pathname)
+  );
+  const [currentHash, setCurrentHash] = useState<string>("");
+  const [mounted, setMounted] = useState(false);
 
-  const adminSection = showAdminSection
-    ? filterSection(getAdminNavigation())
-    : null;
+  // Expanded footer upward workspace switcher state
+  const [switcherOpen, setSwitcherOpen] = useState(false);
 
-  const sidebarContent = (
-    <div className="flex h-full flex-col bg-[#0F172A] text-slate-200 select-none">
-      {/* Brand Header */}
-      <div className="flex items-center justify-between px-4 pt-5 pb-4">
+  // State 3: Collapsed icon rail floating flyout popover & direct-link tooltip
+  const [flyout, setFlyout] = useState<FlyoutState | null>(null);
+  const [tooltip, setTooltip] = useState<TooltipState | null>(null);
+
+  const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flyoutRef = useRef<HTMLDivElement | null>(null);
+  const railRef = useRef<HTMLElement | null>(null);
+  const desktopSwitcherRef = useRef<HTMLDivElement | null>(null);
+  const mobileSwitcherRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+    setCurrentHash(window.location.hash || "");
+    const handleHashChange = () => setCurrentHash(window.location.hash || "");
+    window.addEventListener("hashchange", handleHashChange);
+    return () => window.removeEventListener("hashchange", handleHashChange);
+  }, []);
+
+  // Re-sync drill-down view & close overlays whenever route changes
+  useEffect(() => {
+    setDrillGroupId(findAutoDrillGroupId(items, pathname));
+    setFlyout(null);
+    setTooltip(null);
+    setSwitcherOpen(false);
+    setCurrentHash(
+      typeof window !== "undefined" ? window.location.hash || "" : ""
+    );
+  }, [pathname, items]);
+
+  // Close mobile drawer on Escape key
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSwitcherOpen(false);
+        onCloseMobile?.();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [mobileOpen, onCloseMobile]);
+
+  // Close flyout/tooltip when expanding sidebar; close upward switcher when collapsing
+  useEffect(() => {
+    if (!isCollapsed) {
+      setFlyout(null);
+      setTooltip(null);
+    } else {
+      setSwitcherOpen(false);
+    }
+  }, [isCollapsed]);
+
+  // Close expanded upward workspace switcher on outside click or Escape
+  useEffect(() => {
+    if (!switcherOpen) return;
+    const handleMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      const inDesktop = desktopSwitcherRef.current?.contains(target) ?? false;
+      const inMobile = mobileSwitcherRef.current?.contains(target) ?? false;
+      if (!inDesktop && !inMobile) {
+        setSwitcherOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSwitcherOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleMouseDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleMouseDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [switcherOpen]);
+
+  const clearHoverTimeout = useCallback(() => {
+    if (hoverTimeoutRef.current !== null) {
+      clearTimeout(hoverTimeoutRef.current);
+      hoverTimeoutRef.current = null;
+    }
+  }, []);
+
+  const scheduleFlyoutClose = useCallback(() => {
+    clearHoverTimeout();
+    hoverTimeoutRef.current = setTimeout(() => {
+      setFlyout((prev) => (prev && !prev.pinned ? null : prev));
+    }, 150);
+  }, [clearHoverTimeout]);
+
+  useEffect(() => {
+    return () => clearHoverTimeout();
+  }, [clearHoverTimeout]);
+
+  // Outside click, Escape key, and resize dismiss for floating flyout popover
+  useEffect(() => {
+    if (!flyout) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setFlyout(null);
+      }
+    };
+
+    const handleMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      const inFlyout = flyoutRef.current?.contains(target) ?? false;
+      const inRail = railRef.current?.contains(target) ?? false;
+      if (!inFlyout && !inRail) {
+        setFlyout(null);
+      }
+    };
+
+    const handleResize = () => setFlyout(null);
+
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handleMouseDown);
+    window.addEventListener("resize", handleResize);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handleMouseDown);
+      window.removeEventListener("resize", handleResize);
+    };
+  }, [flyout]);
+
+  const computeFlyoutPosition = (
+    triggerEl: HTMLElement,
+    childCount: number
+  ): { top: number; caretTop: number } => {
+    const rect = triggerEl.getBoundingClientRect();
+    const estimatedHeight = 76 + childCount * 44;
+    const viewportHeight = window.innerHeight;
+    const idealTop = rect.top - 12;
+    const clampedTop = Math.max(
+      12,
+      Math.min(idealTop, viewportHeight - estimatedHeight - 16)
+    );
+    const triggerCenterY = rect.top + rect.height / 2;
+    const caretTop = Math.max(
+      18,
+      Math.min(triggerCenterY - clampedTop - 6, estimatedHeight - 28)
+    );
+    return { top: clampedTop, caretTop };
+  };
+
+  const openFlyoutForId = (
+    nodeId: string,
+    childCount: number,
+    triggerEl: HTMLElement,
+    pinned: boolean
+  ) => {
+    clearHoverTimeout();
+    setTooltip(null);
+    const { top, caretTop } = computeFlyoutPosition(triggerEl, childCount);
+    setFlyout({ nodeId, top, caretTop, pinned });
+  };
+
+  const handleLogout = () => {
+    if (isLoggingOut) return;
+    setFlyout(null);
+    setSwitcherOpen(false);
+    startLogoutTransition(async () => {
+      await logoutAction();
+      onCloseMobile?.();
+      router.replace("/login");
+      router.refresh();
+    });
+  };
+
+  const activeDrillGroup = useMemo(
+    () => items.find((item) => item.id === drillGroupId && item.children) ?? null,
+    [items, drillGroupId]
+  );
+
+  const activeFlyoutNode = useMemo(
+    () =>
+      flyout && flyout.nodeId !== WORKSPACE_FLYOUT_ID
+        ? items.find((item) => item.id === flyout.nodeId && item.children) ?? null
+        : null,
+    [items, flyout]
+  );
+
+  const isWorkspaceFlyoutOpen = flyout?.nodeId === WORKSPACE_FLYOUT_ID;
+  const isProfileActive = pathname.startsWith("/profile");
+
+  // Expanded Sidebar Renderer (used by Desktop Expanded + Mobile Slide-Over Drawer)
+  const renderExpandedSidebar = (isMobileDrawer: boolean) => (
+    <div className="flex h-full flex-col bg-sidebar-brand text-white select-none">
+      {/* Bespoke Brand Header */}
+      <div className="flex h-16 shrink-0 items-center justify-between gap-2.5 border-b border-white/15 px-4">
         <Link
-          href="/"
-          onClick={onCloseMobile}
-          className="flex items-center gap-2.5"
+          href={primaryHomeHref}
+          onClick={isMobileDrawer ? onCloseMobile : undefined}
+          className="group flex items-center gap-3 min-w-0"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 font-bold text-sm tracking-tight">
-            CIS
-          </div>
-          <div>
-            <p className="text-sm font-bold tracking-tight text-white leading-none">
-              CIS Accounts
-            </p>
-            <p className="mt-1 text-[11px] text-slate-400 leading-none">
-              accounts.cis-bd.org
+          <CisBrandMark />
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <p className="font-heading text-[17px] font-bold tracking-tight text-white leading-tight truncate">
+                CIS Accounts
+              </p>
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 shrink-0 rounded-full bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,0.9)]"
+              />
+            </div>
+            <p className="mt-0.5 text-[11px] font-medium tracking-wide text-sky-100/80 leading-none truncate">
+              Community Initiative Society
             </p>
           </div>
         </Link>
-        {onCloseMobile && (
+
+        {isMobileDrawer && onCloseMobile && (
           <button
             type="button"
             onClick={onCloseMobile}
-            className="lg:hidden rounded-md p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
-            aria-label="Close navigation"
+            aria-label="Close navigation menu"
+            className="rounded-xl p-2 text-white/80 transition-colors hover:bg-white/15 hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         )}
       </div>
 
-      {/* 1-Click Workspace Switcher */}
-      <div className="px-3 pb-4">
-        <WorkspaceSwitcher workspaces={workspaces} onSwitch={onCloseMobile} />
-      </div>
+      {/* Navigation Body: State 1 (Root) <-> State 2 (Drill-Down Sub-Menu) */}
+      <nav
+        aria-label="Workspace navigation"
+        className="flex-1 overflow-y-auto px-3.5 py-4"
+      >
+        {activeDrillGroup ? (
+          /* STATE 2: Expanded Drill-Down Sub-Menu */
+          <div
+            key={`drill-${activeDrillGroup.id}`}
+            className="animate-sidebar-drill-in"
+          >
+            <button
+              type="button"
+              onClick={() => setDrillGroupId(null)}
+              className="mb-3 flex w-full items-center gap-2.5 rounded-2xl border border-white/25 bg-white/18 px-4 py-3 text-left text-sm font-semibold text-white transition-colors duration-150 hover:bg-white/26 cursor-pointer"
+            >
+              <ChevronLeft className="h-4 w-4 shrink-0" />
+              <span className="truncate">{activeDrillGroup.label}</span>
+            </button>
 
-      {/* Navigation Sections */}
-      <nav className="flex-1 overflow-y-auto px-3 pb-4 space-y-5">
-        {visibleWorkspaceSections.map((section) => (
-          <div key={section.title}>
-            <p className="px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-400">
-              {section.title}
-            </p>
-            <ul className="space-y-0.5">
-              {section.items.map((item) => {
-                const Icon = ICON_MAP[item.icon];
-                const cleanHref = item.href.split("#")[0];
-                const isExact =
-                  pathname === cleanHref && !item.href.includes("#");
+            <ul className="space-y-1">
+              {activeDrillGroup.children?.map((child) => {
+                const ChildIcon = ICON_MAP[child.icon];
+                const isActive = isChildRouteActive(
+                  child,
+                  pathname,
+                  currentHash
+                );
+                const isCurrentWs = Boolean(child.isCurrentWorkspace);
+
                 return (
-                  <li key={item.href}>
+                  <li key={child.id}>
                     <Link
-                      href={item.href}
-                      onClick={onCloseMobile}
+                      href={child.href}
+                      onClick={() => {
+                        if (child.href.includes("#")) {
+                          setCurrentHash(`#${child.href.split("#")[1]}`);
+                        }
+                        if (isMobileDrawer) {
+                          onCloseMobile?.();
+                        }
+                      }}
                       className={cn(
-                        "flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
-                        isExact
-                          ? "bg-[#1E293B] text-white shadow-xs ring-1 ring-white/10"
-                          : "text-slate-300 hover:bg-[#1E293B]/60 hover:text-white"
+                        "flex items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-sm transition-colors duration-150",
+                        isActive && !isCurrentWs
+                          ? "bg-white font-semibold text-[#0B46B8] shadow-sm"
+                          : isCurrentWs
+                            ? "bg-white/20 font-semibold text-white ring-1 ring-white/30"
+                            : "font-medium text-white/90 hover:bg-white/12 hover:text-white"
                       )}
                     >
-                      <span className="flex items-center gap-2.5 truncate">
-                        <Icon
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <ChildIcon
                           className={cn(
                             "h-4 w-4 shrink-0",
-                            isExact ? "text-emerald-400" : "text-slate-400"
+                            isActive && !isCurrentWs
+                              ? "text-[#1668E8]"
+                              : "text-white/90"
                           )}
                         />
-                        <span className="truncate">{item.label}</span>
+                        <span className="truncate">{child.label}</span>
                       </span>
-                      {item.badge && (
-                        <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
-                          {item.badge}
+
+                      {child.badge && (
+                        <span
+                          className={cn(
+                            "shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wide",
+                            isActive && !isCurrentWs
+                              ? "bg-[#1668E8]/12 text-[#0B46B8]"
+                              : "bg-white text-[#0B46B8]"
+                          )}
+                        >
+                          {child.badge}
                         </span>
                       )}
                     </Link>
@@ -186,80 +518,682 @@ export function AppSidebar({
               })}
             </ul>
           </div>
-        ))}
+        ) : (
+          /* STATE 1: Expanded Root Menu */
+          <ul key="root-menu" className="animate-sidebar-root-in space-y-1.5">
+            {items.map((node) => {
+              const Icon = ICON_MAP[node.icon];
 
-        {/* Administration Section — Visible ONLY if user has admin.* permissions */}
-        {adminSection && adminSection.items.length > 0 && (
-          <div className="border-t border-slate-800 pt-4">
-            <p className="px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-widest text-amber-400/90">
-              {adminSection.title}
-            </p>
-            <ul className="space-y-0.5">
-              {adminSection.items.map((item) => {
-                const Icon = ICON_MAP[item.icon];
-                const isActive = pathname.startsWith(item.href);
+              if (node.children && node.children.length > 0) {
+                const hasActiveChild = groupContainsActiveChild(
+                  node,
+                  pathname,
+                  currentHash
+                );
                 return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      onClick={onCloseMobile}
+                  <li key={node.id}>
+                    <button
+                      type="button"
+                      onClick={() => setDrillGroupId(node.id)}
                       className={cn(
-                        "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
-                        isActive
-                          ? "bg-[#1E293B] text-white ring-1 ring-amber-400/25"
-                          : "text-slate-300 hover:bg-[#1E293B]/60 hover:text-white"
+                        "flex w-full items-center justify-between gap-2.5 rounded-2xl px-4 py-2.5 text-left text-sm transition-colors duration-150 cursor-pointer",
+                        hasActiveChild
+                          ? "bg-white/20 font-semibold text-white ring-1 ring-white/30"
+                          : "font-medium text-white/95 hover:bg-white/12 hover:text-white"
                       )}
                     >
-                      <Icon
-                        className={cn(
-                          "h-4 w-4 shrink-0",
-                          isActive ? "text-amber-400" : "text-slate-400"
-                        )}
-                      />
-                      <span className="truncate">{item.label}</span>
-                    </Link>
+                      <span className="flex items-center gap-3 min-w-0">
+                        <Icon className="h-[18px] w-[18px] shrink-0 text-white" />
+                        <span className="truncate">{node.label}</span>
+                      </span>
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/18">
+                        <ChevronRight className="h-3.5 w-3.5 text-white" />
+                      </span>
+                    </button>
                   </li>
                 );
-              })}
-            </ul>
-          </div>
+              }
+
+              const href = node.href ?? "/";
+              const isActive = isDirectLinkActive(href, pathname);
+
+              return (
+                <li key={node.id}>
+                  <Link
+                    href={href}
+                    onClick={isMobileDrawer ? onCloseMobile : undefined}
+                    className={cn(
+                      "flex items-center justify-between gap-2.5 rounded-2xl text-sm transition-colors duration-150",
+                      isActive
+                        ? "bg-white px-4 py-3 font-semibold text-[#0B46B8] shadow-sm"
+                        : "px-4 py-2.5 font-medium text-white/95 hover:bg-white/12 hover:text-white"
+                    )}
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <Icon
+                        className={cn(
+                          "h-[18px] w-[18px] shrink-0",
+                          isActive ? "text-[#1668E8]" : "text-white"
+                        )}
+                      />
+                      <span className="truncate">{node.label}</span>
+                    </span>
+
+                    {node.badge && (
+                      <span
+                        className={cn(
+                          "shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wide",
+                          isActive
+                            ? "bg-[#1668E8]/12 text-[#0B46B8]"
+                            : "bg-white text-[#0B46B8] shadow-xs"
+                        )}
+                      >
+                        {node.badge}
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </nav>
 
-      {/* Sidebar Footer */}
-      <div className="border-t border-slate-800 px-4 py-3 bg-[#0B1222]">
-        <div className="flex items-center justify-between text-[11px]">
-          <span className="text-slate-400">Role Scope</span>
-          <span className="font-semibold text-emerald-400 truncate max-w-[140px]">
-            {roleName}
-          </span>
+      {/* Functional Docked Footer: 1-Click Workspace Switcher + Security & Sign Out */}
+      <div className="mt-auto shrink-0 border-t border-white/15 p-3 space-y-2">
+        {activeWorkspace && (
+          <div
+            ref={isMobileDrawer ? mobileSwitcherRef : desktopSwitcherRef}
+            className="relative"
+          >
+            {canSwitchWorkspaces ? (
+              <>
+                <button
+                  type="button"
+                  aria-haspopup="menu"
+                  aria-expanded={switcherOpen}
+                  onClick={() => setSwitcherOpen((prev) => !prev)}
+                  className="flex w-full items-center justify-between gap-2.5 rounded-2xl border border-white/20 bg-white/[0.12] px-3 py-2.5 text-left transition-all duration-150 hover:bg-white/[0.18] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white font-heading text-[11px] font-bold tracking-tight text-[#0B46B8] shadow-xs">
+                      {getWorkspaceShortCode(activeWorkspace)}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-[10px] font-medium uppercase tracking-wider text-sky-100/75 leading-none">
+                        Active Workspace
+                      </span>
+                      <span className="mt-1 block truncate text-xs font-semibold text-white leading-tight">
+                        {getWorkspaceLabel(activeWorkspace)}
+                      </span>
+                    </span>
+                  </span>
+                  <ChevronsUpDown className="h-4 w-4 shrink-0 text-white/75" />
+                </button>
+
+                {/* RBAC-Strict Upward Frosted Workspace Popover */}
+                {switcherOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Switch workspace"
+                    className="animate-dropdown-in absolute bottom-full left-0 right-0 z-50 mb-2 rounded-2xl border border-white/25 bg-gradient-to-b from-[#0E4CC4] to-[#08338A] p-2 shadow-[0_20px_50px_rgba(3,15,50,0.45)] ring-1 ring-inset ring-white/15 backdrop-blur-xl"
+                  >
+                    <p className="px-2.5 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-wider text-sky-100/75">
+                      Authorized Workspaces ({workspaces.length})
+                    </p>
+                    <ul className="space-y-1">
+                      {workspaces.map((ws) => {
+                        const isCurrent = ws.id === activeWorkspace.id;
+                        return (
+                          <li key={ws.id} role="none">
+                            <Link
+                              href={getWorkspaceHref(ws)}
+                              role="menuitem"
+                              onClick={() => {
+                                setSwitcherOpen(false);
+                                if (isMobileDrawer) {
+                                  onCloseMobile?.();
+                                }
+                              }}
+                              className={cn(
+                                "flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs transition-colors duration-150",
+                                isCurrent
+                                  ? "bg-white font-semibold text-[#0B46B8] shadow-xs"
+                                  : "font-medium text-white/90 hover:bg-white/14 hover:text-white"
+                              )}
+                            >
+                              <span className="flex items-center gap-2.5 min-w-0">
+                                <span
+                                  className={cn(
+                                    "flex h-6 w-8 shrink-0 items-center justify-center rounded-lg font-heading text-[10px] font-bold tracking-tight",
+                                    isCurrent
+                                      ? "bg-[#1668E8]/12 text-[#0B46B8]"
+                                      : "bg-white/15 text-white"
+                                  )}
+                                >
+                                  {getWorkspaceShortCode(ws)}
+                                </span>
+                                <span className="truncate">
+                                  {getWorkspaceLabel(ws)}
+                                </span>
+                              </span>
+                              {isCurrent && (
+                                <Check className="h-3.5 w-3.5 shrink-0 text-[#1668E8]" />
+                              )}
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+              </>
+            ) : (
+              /* Single-Workspace User Locked Status Tile (Zero RBAC Leakage) */
+              <div
+                title={`Assigned exclusively to ${getWorkspaceLabel(activeWorkspace)}`}
+                className="flex w-full items-center justify-between gap-2.5 rounded-2xl border border-white/20 bg-white/[0.10] px-3 py-2.5"
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white font-heading text-[11px] font-bold tracking-tight text-[#0B46B8] shadow-xs">
+                    {getWorkspaceShortCode(activeWorkspace)}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[10px] font-medium uppercase tracking-wider text-sky-100/75 leading-none">
+                      Active Workspace
+                    </span>
+                    <span className="mt-1 block truncate text-xs font-semibold text-white leading-tight">
+                      {getWorkspaceLabel(activeWorkspace)}
+                    </span>
+                  </span>
+                </span>
+                <span className="flex items-center gap-1.5 shrink-0">
+                  <span className="h-2 w-2 rounded-full bg-emerald-300 shadow-[0_0_6px_rgba(110,231,183,0.85)]" />
+                  <Lock className="h-3.5 w-3.5 text-sky-100/80" />
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Quick Account Utility Split Row: Security + Sign Out */}
+        <div className="grid grid-cols-2 gap-1.5">
+          <Link
+            href="/profile"
+            onClick={isMobileDrawer ? onCloseMobile : undefined}
+            className={cn(
+              "flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium transition-colors duration-150",
+              isProfileActive
+                ? "bg-white font-semibold text-[#0B46B8] shadow-xs"
+                : "bg-white/[0.08] text-white/90 hover:bg-white/[0.16] hover:text-white"
+            )}
+          >
+            <KeyRound
+              className={cn(
+                "h-3.5 w-3.5 shrink-0",
+                isProfileActive ? "text-[#1668E8]" : "text-sky-100"
+              )}
+            />
+            <span>Security</span>
+          </Link>
+
+          <button
+            type="button"
+            disabled={isLoggingOut}
+            onClick={handleLogout}
+            className="flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.08] px-2.5 py-2 text-xs font-medium text-white/90 transition-colors duration-150 hover:bg-rose-500/25 hover:text-white disabled:opacity-60 cursor-pointer"
+          >
+            {isLoggingOut ? (
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+            ) : (
+              <LogOut className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span>{isLoggingOut ? "Signing..." : "Sign Out"}</span>
+          </button>
         </div>
-        <p className="mt-1 text-[10px] text-slate-500">
-          BDT (৳) · NGOAB Phase 1 Control
-        </p>
+      </div>
+    </div>
+  );
+
+  // STATE 3: Collapsed Desktop Icon Rail (w-[76px])
+  const renderCollapsedRail = () => (
+    <div className="flex h-full flex-col items-center bg-sidebar-brand text-white select-none">
+      {/* Collapsed Centered Custom Brand Mark */}
+      <div className="flex h-16 w-full shrink-0 items-center justify-center border-b border-white/15">
+        <Link
+          href={primaryHomeHref}
+          aria-label="CIS Accounts Management"
+          onMouseEnter={(e) => {
+            clearHoverTimeout();
+            const rect = e.currentTarget.getBoundingClientRect();
+            setTooltip({
+              label: "CIS Accounts Management",
+              top: rect.top + rect.height / 2,
+            });
+          }}
+          onMouseLeave={() => setTooltip(null)}
+          onClick={() => {
+            setFlyout(null);
+            setTooltip(null);
+          }}
+          className="group"
+        >
+          <CisBrandMark />
+        </Link>
+      </div>
+
+      {/* Collapsed Icon Stack */}
+      <nav
+        aria-label="Workspace icon navigation"
+        className="flex-1 w-full overflow-y-auto py-4"
+      >
+        <ul className="flex flex-col items-center gap-2">
+          {items.map((node) => {
+            const Icon = ICON_MAP[node.icon];
+
+            if (node.children && node.children.length > 0) {
+              const isGroupActive = groupContainsActiveChild(
+                node,
+                pathname,
+                currentHash
+              );
+              const isFlyoutOpen = flyout?.nodeId === node.id;
+
+              return (
+                <li key={node.id}>
+                  <button
+                    type="button"
+                    aria-label={node.label}
+                    aria-expanded={isFlyoutOpen}
+                    onMouseEnter={(e) =>
+                      openFlyoutForId(
+                        node.id,
+                        node.children?.length ?? 2,
+                        e.currentTarget,
+                        false
+                      )
+                    }
+                    onMouseLeave={scheduleFlyoutClose}
+                    onClick={(e) => {
+                      if (flyout?.nodeId === node.id && flyout.pinned) {
+                        setFlyout(null);
+                      } else {
+                        openFlyoutForId(
+                          node.id,
+                          node.children?.length ?? 2,
+                          e.currentTarget,
+                          true
+                        );
+                      }
+                    }}
+                    className={cn(
+                      "flex h-11 w-11 items-center justify-center rounded-2xl transition-all duration-150 cursor-pointer",
+                      isGroupActive
+                        ? "bg-white text-[#0B46B8] shadow-md"
+                        : isFlyoutOpen
+                          ? "bg-white/24 text-white ring-1 ring-white/35"
+                          : "text-white/90 hover:bg-white/18 hover:text-white"
+                    )}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </button>
+                </li>
+              );
+            }
+
+            const href = node.href ?? "/";
+            const isActive = isDirectLinkActive(href, pathname);
+
+            return (
+              <li key={node.id}>
+                <Link
+                  href={href}
+                  aria-label={node.label}
+                  onMouseEnter={(e) => {
+                    clearHoverTimeout();
+                    setFlyout((prev) => (prev?.pinned ? prev : null));
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setTooltip({
+                      label: node.label,
+                      badge: node.badge,
+                      top: rect.top + rect.height / 2,
+                    });
+                  }}
+                  onMouseLeave={() => setTooltip(null)}
+                  onClick={() => {
+                    setFlyout(null);
+                    setTooltip(null);
+                  }}
+                  className={cn(
+                    "flex h-11 w-11 items-center justify-center rounded-2xl transition-all duration-150",
+                    isActive
+                      ? "bg-white text-[#0B46B8] shadow-md"
+                      : "text-white/90 hover:bg-white/18 hover:text-white"
+                  )}
+                >
+                  <Icon className="h-5 w-5" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      {/* Collapsed Footer Utility Dock: Quick Workspace Switcher + Sign Out */}
+      <div className="mt-auto flex w-full shrink-0 flex-col items-center gap-2 border-t border-white/15 py-3">
+        {activeWorkspace &&
+          (canSwitchWorkspaces ? (
+            <button
+              type="button"
+              aria-label="Switch workspace"
+              aria-expanded={isWorkspaceFlyoutOpen}
+              onMouseEnter={(e) =>
+                openFlyoutForId(
+                  WORKSPACE_FLYOUT_ID,
+                  workspaces.length,
+                  e.currentTarget,
+                  false
+                )
+              }
+              onMouseLeave={scheduleFlyoutClose}
+              onClick={(e) => {
+                if (isWorkspaceFlyoutOpen && flyout?.pinned) {
+                  setFlyout(null);
+                } else {
+                  openFlyoutForId(
+                    WORKSPACE_FLYOUT_ID,
+                    workspaces.length,
+                    e.currentTarget,
+                    true
+                  );
+                }
+              }}
+              className={cn(
+                "flex h-11 w-11 items-center justify-center rounded-2xl border border-white/20 font-heading text-[11px] font-bold tracking-tight text-white transition-all duration-150 cursor-pointer",
+                isWorkspaceFlyoutOpen
+                  ? "bg-white text-[#0B46B8] shadow-md"
+                  : "bg-white/15 hover:bg-white/25"
+              )}
+            >
+              {getWorkspaceShortCode(activeWorkspace)}
+            </button>
+          ) : (
+            <div
+              onMouseEnter={(e) => {
+                clearHoverTimeout();
+                const rect = e.currentTarget.getBoundingClientRect();
+                setTooltip({
+                  label: getWorkspaceLabel(activeWorkspace),
+                  badge: "LOCKED",
+                  top: rect.top + rect.height / 2,
+                });
+              }}
+              onMouseLeave={() => setTooltip(null)}
+              className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/20 bg-white/15 font-heading text-[11px] font-bold tracking-tight text-white"
+            >
+              {getWorkspaceShortCode(activeWorkspace)}
+            </div>
+          ))}
+
+        <button
+          type="button"
+          disabled={isLoggingOut}
+          aria-label="Sign out"
+          onMouseEnter={(e) => {
+            clearHoverTimeout();
+            setFlyout((prev) => (prev?.pinned ? prev : null));
+            const rect = e.currentTarget.getBoundingClientRect();
+            setTooltip({
+              label: "Sign Out",
+              top: rect.top + rect.height / 2,
+            });
+          }}
+          onMouseLeave={() => setTooltip(null)}
+          onClick={handleLogout}
+          className="flex h-10 w-10 items-center justify-center rounded-xl text-white/80 transition-colors duration-150 hover:bg-rose-500/25 hover:text-white disabled:opacity-60 cursor-pointer"
+        >
+          {isLoggingOut ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <LogOut className="h-4 w-4" />
+          )}
+        </button>
       </div>
     </div>
   );
 
   return (
     <>
-      {/* Desktop Fixed Sidebar */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:block lg:w-64 border-r border-slate-800">
-        {sidebarContent}
+      {/* Desktop Fixed Sidebar (Smoothly Transitions 264px <-> 76px) */}
+      <aside
+        ref={railRef}
+        className={cn(
+          "hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:block transition-[width] duration-300 ease-in-out shadow-[6px_0_28px_rgba(11,70,184,0.18)]",
+          isCollapsed ? "lg:w-[76px]" : "lg:w-[264px]"
+        )}
+      >
+        {isCollapsed ? renderCollapsedRail() : renderExpandedSidebar(false)}
       </aside>
 
-      {/* Mobile Drawer */}
+      {/* Mobile & Tablet Touch-First Slide-Over Drawer (Always Expanded with States 1 & 2) */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div
+          className="fixed inset-0 z-50 lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+        >
           <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
             onClick={onCloseMobile}
           />
-          <aside className="fixed inset-y-0 left-0 z-50 w-72 shadow-2xl">
-            {sidebarContent}
+          <aside className="fixed inset-y-0 left-0 z-50 w-[280px] max-w-[85vw] shadow-2xl">
+            {renderExpandedSidebar(true)}
           </aside>
         </div>
       )}
+
+      {/* State 3 Floating Flyout Popover for Nav Groups (Portal) */}
+      {mounted &&
+        isCollapsed &&
+        flyout &&
+        activeFlyoutNode &&
+        createPortal(
+          <div
+            ref={flyoutRef}
+            role="menu"
+            aria-label={activeFlyoutNode.label}
+            onMouseEnter={clearHoverTimeout}
+            onMouseLeave={scheduleFlyoutClose}
+            style={{ top: flyout.top }}
+            className="animate-flyout-in fixed left-[84px] z-50 min-w-[235px] rounded-2xl border border-white/20 bg-flyout-brand p-4 text-white ring-1 ring-inset ring-white/15 shadow-[0_22px_54px_-10px_rgba(9,54,148,0.48)]"
+          >
+            {/* Left-Pointing Rotated Square Caret */}
+            <span
+              aria-hidden="true"
+              style={{ top: flyout.caretTop }}
+              className="pointer-events-none absolute -left-[6px] h-3 w-3 rotate-45 border-b border-l border-white/20 bg-[#1153D1]"
+            />
+
+            {/* Header Row */}
+            <div className="mb-2.5 flex items-center justify-between gap-4 border-b border-white/18 pb-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-sky-200 shadow-[0_0_8px_rgba(186,230,253,0.9)]" />
+                <span className="truncate text-xs font-bold uppercase tracking-wider text-white">
+                  {activeFlyoutNode.label}
+                </span>
+              </div>
+              <span className="shrink-0 rounded-lg border border-white/25 bg-white/14 px-2.5 py-0.5 text-[11px] font-medium text-white">
+                Menu
+              </span>
+            </div>
+
+            {/* Flyout Child Links */}
+            <ul className="space-y-1">
+              {activeFlyoutNode.children?.map((child) => {
+                const ChildIcon = ICON_MAP[child.icon];
+                const isActive = isChildRouteActive(
+                  child,
+                  pathname,
+                  currentHash
+                );
+                const isCurrentWs = Boolean(child.isCurrentWorkspace);
+
+                return (
+                  <li key={child.id}>
+                    <Link
+                      href={child.href}
+                      role="menuitem"
+                      onClick={() => {
+                        if (child.href.includes("#")) {
+                          setCurrentHash(`#${child.href.split("#")[1]}`);
+                        }
+                        setFlyout(null);
+                      }}
+                      className={cn(
+                        "flex items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors duration-150",
+                        isActive && !isCurrentWs
+                          ? "bg-white font-semibold text-[#0B46B8] shadow-sm"
+                          : isCurrentWs
+                            ? "bg-white/20 font-semibold text-white ring-1 ring-white/30"
+                            : "font-medium text-white/90 hover:bg-white/14 hover:text-white"
+                      )}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <ChildIcon
+                          className={cn(
+                            "h-4 w-4 shrink-0",
+                            isActive && !isCurrentWs
+                              ? "text-[#1668E8]"
+                              : "text-sky-100"
+                          )}
+                        />
+                        <span className="truncate">{child.label}</span>
+                      </span>
+
+                      {child.badge && (
+                        <span
+                          className={cn(
+                            "shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wide",
+                            isActive && !isCurrentWs
+                              ? "bg-[#1668E8]/12 text-[#0B46B8]"
+                              : "bg-white text-[#0B46B8]"
+                          )}
+                        >
+                          {child.badge}
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>,
+          document.body
+        )}
+
+      {/* State 3 Floating Flyout Popover for Collapsed Footer Workspace Switcher (Portal) */}
+      {mounted &&
+        isCollapsed &&
+        flyout &&
+        isWorkspaceFlyoutOpen &&
+        canSwitchWorkspaces &&
+        createPortal(
+          <div
+            ref={flyoutRef}
+            role="menu"
+            aria-label="Switch workspace"
+            onMouseEnter={clearHoverTimeout}
+            onMouseLeave={scheduleFlyoutClose}
+            style={{ top: flyout.top }}
+            className="animate-flyout-in fixed left-[84px] z-50 min-w-[240px] rounded-2xl border border-white/20 bg-flyout-brand p-4 text-white ring-1 ring-inset ring-white/15 shadow-[0_22px_54px_-10px_rgba(9,54,148,0.48)]"
+          >
+            {/* Left-Pointing Rotated Square Caret */}
+            <span
+              aria-hidden="true"
+              style={{ top: flyout.caretTop }}
+              className="pointer-events-none absolute -left-[6px] h-3 w-3 rotate-45 border-b border-l border-white/20 bg-[#0D47BC]"
+            />
+
+            <div className="mb-2.5 flex items-center justify-between gap-4 border-b border-white/18 pb-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-sky-200 shadow-[0_0_8px_rgba(186,230,253,0.9)]" />
+                <span className="truncate text-xs font-bold uppercase tracking-wider text-white">
+                  Workspaces
+                </span>
+              </div>
+              <span className="shrink-0 rounded-lg border border-white/25 bg-white/14 px-2.5 py-0.5 text-[11px] font-medium text-white">
+                Switch
+              </span>
+            </div>
+
+            <ul className="space-y-1">
+              {workspaces.map((ws) => {
+                const isCurrent = ws.id === activeWorkspace?.id;
+                return (
+                  <li key={ws.id} role="none">
+                    <Link
+                      href={getWorkspaceHref(ws)}
+                      role="menuitem"
+                      onClick={() => setFlyout(null)}
+                      className={cn(
+                        "flex items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors duration-150",
+                        isCurrent
+                          ? "bg-white font-semibold text-[#0B46B8] shadow-sm"
+                          : "font-medium text-white/90 hover:bg-white/14 hover:text-white"
+                      )}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={cn(
+                            "flex h-6 w-8 shrink-0 items-center justify-center rounded-lg font-heading text-[10px] font-bold tracking-tight",
+                            isCurrent
+                              ? "bg-[#1668E8]/12 text-[#0B46B8]"
+                              : "bg-white/16 text-white"
+                          )}
+                        >
+                          {getWorkspaceShortCode(ws)}
+                        </span>
+                        <span className="truncate">
+                          {getWorkspaceLabel(ws)}
+                        </span>
+                      </span>
+                      {isCurrent && (
+                        <Check className="h-4 w-4 shrink-0 text-[#1668E8]" />
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>,
+          document.body
+        )}
+
+      {/* State 3 Direct Single-Link Sleek Tooltip Pill (Portal) */}
+      {mounted &&
+        isCollapsed &&
+        tooltip &&
+        !flyout &&
+        createPortal(
+          <div
+            role="tooltip"
+            style={{ top: tooltip.top }}
+            className="animate-flyout-in pointer-events-none fixed left-[84px] z-50 -translate-y-1/2 flex items-center gap-2 whitespace-nowrap rounded-xl border border-white/20 bg-[#0B46B8] px-3 py-1.5 text-xs font-semibold text-white shadow-[0_12px_28px_rgba(9,54,148,0.42)]"
+          >
+            <span
+              aria-hidden="true"
+              className="absolute -left-[5px] top-1/2 h-2.5 w-2.5 -translate-y-1/2 rotate-45 border-b border-l border-white/20 bg-[#0B46B8]"
+            />
+            <span>{tooltip.label}</span>
+            {tooltip.badge && (
+              <span className="rounded bg-white px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-[#0B46B8]">
+                {tooltip.badge}
+              </span>
+            )}
+          </div>,
+          document.body
+        )}
     </>
   );
 }

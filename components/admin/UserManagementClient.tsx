@@ -129,7 +129,7 @@ export function UserManagementClient({
           const isSelf = u.id === currentUserId;
           return (
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-xs font-semibold text-white">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-gradient text-xs font-semibold text-white">
                 {getInitials(u.name)}
               </div>
               <div className="min-w-0">
@@ -319,8 +319,8 @@ export function UserManagementClient({
     <div>
       <PageHeader
         title="User Management"
-        description="Create accounts, assign RBAC roles, enforce multi-project isolation, and instantly revoke live MySQL sessions."
-        badge="Live MySQL"
+        description="Create accounts, assign RBAC roles, enforce multi-project isolation, and instantly revoke active sessions."
+        badge="Active Directory"
         badgeVariant="emerald"
         actions={
           canCreate ? (
@@ -358,7 +358,7 @@ export function UserManagementClient({
             {totalSessions}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            SHA-256 hashed tokens in MySQL
+            Encrypted server-verified sessions
           </p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
@@ -404,10 +404,168 @@ export function UserManagementClient({
         columns={columns}
         data={filteredUsers}
         searchPlaceholder="Search by name, email, username, or designation..."
+        renderMobileCard={(u) => {
+          const isSelf = u.id === currentUserId;
+          const isLocked = Boolean(
+            u.lockedUntil && new Date(u.lockedUntil).getTime() > Date.now()
+          );
+          return (
+            <div className="space-y-3">
+              {/* Top Row: Avatar, Identity & Status */}
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-gradient text-xs font-semibold text-white">
+                    {getInitials(u.name)}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold text-sm text-slate-950 truncate">
+                        {u.name}
+                      </span>
+                      {isSelf && (
+                        <Badge variant="blue" className="text-[10px] py-0">
+                          You
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500 truncate">
+                      {u.email}
+                    </p>
+                    <p className="text-[11px] text-slate-400 truncate">
+                      @{u.username}
+                      {u.designation ? ` · ${u.designation}` : ""}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  {u.isActive ? (
+                    <Badge variant="emerald" className="gap-1">
+                      <UserCheck className="h-3 w-3" />
+                      Active
+                    </Badge>
+                  ) : (
+                    <Badge variant="red" className="gap-1">
+                      <UserX className="h-3 w-3" />
+                      Inactive
+                    </Badge>
+                  )}
+                  {isLocked && (
+                    <Badge variant="amber" className="gap-1">
+                      <ShieldAlert className="h-3 w-3" />
+                      Locked
+                    </Badge>
+                  )}
+                </div>
+              </div>
+
+              {/* Role, Workspaces & Sessions */}
+              <div className="space-y-2 border-t border-slate-100 pt-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge
+                    variant={
+                      u.roleSlug === "admin"
+                        ? "default"
+                        : u.roleSlug === "external-auditor"
+                          ? "indigo"
+                          : "secondary"
+                    }
+                  >
+                    {u.roleName}
+                  </Badge>
+                  <span className="text-[11px] text-slate-500">
+                    {u.activeSessionsCount} session(s) ·{" "}
+                    {formatDateTime(u.lastLoginAt)}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {u.roleHasAllProjectsAccess ? (
+                    <Badge variant="emerald" className="text-[10px]">
+                      All Workspaces
+                    </Badge>
+                  ) : u.projectCodes.length > 0 ? (
+                    u.projectCodes.map((code) => (
+                      <Badge
+                        key={code}
+                        variant="outline"
+                        className="text-[10px]"
+                      >
+                        {code}
+                      </Badge>
+                    ))
+                  ) : (
+                    <span className="text-xs font-medium text-red-600">
+                      No workspaces assigned
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Full-Width Tactile Action Row */}
+              {(canEdit || canManage) && (
+                <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5">
+                  {canEdit && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="flex-1 min-h-[38px] rounded-xl"
+                      onClick={() => {
+                        setEditingUser(u);
+                        setModalOpen(true);
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit
+                    </Button>
+                  )}
+                  {canManage && (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={isSelf && u.isActive}
+                        className={`flex-1 min-h-[38px] rounded-xl ${
+                          u.isActive
+                            ? "text-red-600 hover:text-red-700 hover:bg-red-50"
+                            : "text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50"
+                        }`}
+                        onClick={() =>
+                          setConfirmState({
+                            open: true,
+                            type: "toggle",
+                            user: u,
+                          })
+                        }
+                      >
+                        <Power className="h-3.5 w-3.5" />
+                        {u.isActive ? "Deactivate" : "Activate"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={u.activeSessionsCount === 0}
+                        aria-label="Force logout"
+                        className="min-h-[38px] rounded-xl px-3"
+                        onClick={() =>
+                          setConfirmState({
+                            open: true,
+                            type: "logout",
+                            user: u,
+                          })
+                        }
+                      >
+                        <LogOut className="h-3.5 w-3.5" />
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        }}
         toolbarExtra={
           <>
             <Select value={roleFilter} onValueChange={setRoleFilter}>
-              <SelectTrigger className="w-[175px]">
+              <SelectTrigger className="w-full sm:w-[175px]">
                 <SelectValue placeholder="Filter by role" />
               </SelectTrigger>
               <SelectContent>
@@ -421,7 +579,7 @@ export function UserManagementClient({
             </Select>
 
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-[145px]">
+              <SelectTrigger className="w-full sm:w-[145px]">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -465,7 +623,7 @@ export function UserManagementClient({
         }
         description={
           confirmState.type === "logout"
-            ? `This will immediately delete all ${confirmState.user?.activeSessionsCount ?? 0} active session(s) for ${confirmState.user?.email} from MySQL. They will be logged out on their next request.`
+            ? `This will immediately revoke all ${confirmState.user?.activeSessionsCount ?? 0} active session(s) for ${confirmState.user?.email}. They will be signed out on their next request.`
             : confirmState.user?.isActive
             ? `Deactivating ${confirmState.user?.email} immediately revokes all active database sessions and prevents future sign-in until reactivated.`
             : `Reactivating ${confirmState.user?.email} will restore login access and clear any brute-force lockout counters.`

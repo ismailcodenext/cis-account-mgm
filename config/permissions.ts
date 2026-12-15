@@ -29,7 +29,7 @@ export const PERMISSION_MODULES: PermissionModuleGroup[] = [
   {
     module: "dashboard",
     label: "Dashboards",
-    description: "Mother consolidated dashboard and project financial KPIs",
+    description: "Consolidated central dashboard and project financial KPIs",
     category: "accounting",
   },
   {

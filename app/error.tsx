@@ -26,9 +26,8 @@ export default function GlobalError({
           Service Temporarily Unavailable
         </h1>
         <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-          A server error occurred while loading this page. In cloud deployments,
-          please verify that <code className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">DATABASE_URL</code>{" "}
-          is configured and MySQL migrations have been applied.
+          An unexpected error occurred while loading this page. Please try again
+          or sign in again if your session has expired.
         </p>
         {error.digest && (
           <p className="mt-3 font-mono text-xs text-slate-400">

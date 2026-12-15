@@ -9,6 +9,7 @@ import {
   requireActionPermission,
 } from "@/lib/rbac";
 import { getRequestMetadata, logAuditEvent } from "@/lib/audit";
+import { notifyUsersByPermission, safeNotify } from "@/lib/notifications";
 import { slugify } from "@/lib/utils";
 import type { ActionResult } from "@/types";
 
@@ -279,6 +280,23 @@ export async function updateRoleAction(
       },
       reqInfo,
     });
+
+    await safeNotify(() =>
+      notifyUsersByPermission({
+        permissionKey: "admin.roles.view",
+        title: "Role Permissions Updated",
+        message: `${auth.user.name} updated "${data.name}" (+${added.length} added, -${removed.length} removed; ${nextKeys.length} active permissions).`,
+        category: "ADMIN",
+        severity: "INFO",
+        actionUrl: "/admin/roles",
+        metadata: {
+          roleId: role.id,
+          roleSlug: role.slug,
+          addedCount: added.length,
+          removedCount: removed.length,
+        },
+      })
+    );
 
     revalidatePath("/admin/roles");
     revalidatePath("/admin/users");

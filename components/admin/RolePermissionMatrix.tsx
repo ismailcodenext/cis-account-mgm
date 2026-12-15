@@ -110,7 +110,85 @@ export function RolePermissionMatrix({
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      {/* Mobile Card View (< 768px) — Stacked Per-Module Permission Cards (Zero Horizontal Scroll) */}
+      <div className="block md:hidden space-y-3">
+        {PERMISSION_MODULES.map((mod) => {
+          const modKeys = moduleKeysMap.get(mod.module) ?? [];
+          const allChecked =
+            modKeys.length > 0 && modKeys.every((k) => selectedSet.has(k));
+          const isAdminMod = mod.category === "administration";
+
+          return (
+            <div
+              key={mod.module}
+              className={`rounded-2xl border p-4 ${
+                isAdminMod
+                  ? "border-amber-200/85 bg-amber-50/35"
+                  : "border-slate-200/85 bg-white"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-sm font-semibold text-slate-900">
+                      {mod.label}
+                    </span>
+                    {isAdminMod && (
+                      <Badge variant="amber" className="text-[10px] py-0">
+                        Admin
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-slate-500 leading-snug">
+                    {mod.description}
+                  </p>
+                </div>
+
+                <label className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                  <Checkbox
+                    checked={allChecked}
+                    disabled={disabled}
+                    onCheckedChange={(checked) =>
+                      toggleModuleAll(mod.module, Boolean(checked))
+                    }
+                    aria-label={`Select all permissions for ${mod.label}`}
+                  />
+                  <span>All</span>
+                </label>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+                {PERMISSION_ACTIONS.map((action) => {
+                  const key = permissionLookup.get(`${mod.module}:${action}`);
+                  if (!key) return null;
+                  const checked = selectedSet.has(key);
+                  return (
+                    <label
+                      key={action}
+                      className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                        checked
+                          ? "border-[#1668E8]/40 bg-[#1668E8]/[0.07] text-[#0B46B8]"
+                          : "border-slate-200 bg-slate-50/70 text-slate-700"
+                      } ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}
+                    >
+                      <Checkbox
+                        checked={checked}
+                        disabled={disabled}
+                        onCheckedChange={(c) => toggleSingle(key, Boolean(c))}
+                        aria-label={`${mod.label} ${action}`}
+                      />
+                      <span>{ACTION_LABELS[action]}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desktop / Tablet Matrix Table View (>= 768px) */}
+      <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>

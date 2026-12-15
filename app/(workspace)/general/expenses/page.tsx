@@ -6,7 +6,7 @@ import { GeneralExpensesClient } from "@/components/dashboard/GeneralExpensesCli
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "General Admin Expenses (Part B)",
+  title: "General Administrative Expenses",
 };
 
 export default async function GeneralExpensesPage() {

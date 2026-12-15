@@ -216,8 +216,8 @@ export function UserFormModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
+      <DialogContent className="flex flex-col gap-0 overflow-hidden p-0 max-h-[90dvh] w-[calc(100vw-2rem)] sm:max-w-2xl">
+        <DialogHeader className="shrink-0 border-b border-slate-100 bg-white px-5 py-4 pr-11 sm:px-6">
           <DialogTitle>
             {isEditing ? `Edit User — ${editingUser?.name}` : "Create New User"}
           </DialogTitle>
@@ -228,7 +228,8 @@ export function UserFormModal({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+        <form onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col">
+          <div className="flex-1 overflow-y-auto space-y-5 px-5 py-4 sm:px-6">
           {serverError && (
             <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
@@ -452,7 +453,7 @@ export function UserFormModal({
                         </span>
                         {ws.isGeneral && (
                           <Badge variant="amber" className="text-[10px] py-0">
-                            Mother
+                            Central
                           </Badge>
                         )}
                       </div>
@@ -466,16 +467,23 @@ export function UserFormModal({
             </div>
           </div>
 
-          <DialogFooter>
+          </div>
+
+          <DialogFooter className="shrink-0 border-t border-slate-100 bg-slate-50/75 px-5 py-3.5 sm:px-6">
             <Button
               type="button"
               variant="outline"
+              className="min-h-[40px] sm:min-h-[36px]"
               onClick={() => onOpenChange(false)}
               disabled={isPending}
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={isPending}>
+            <Button
+              type="submit"
+              className="min-h-[40px] sm:min-h-[36px]"
+              disabled={isPending}
+            >
               {isPending ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />

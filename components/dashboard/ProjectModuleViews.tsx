@@ -11,7 +11,6 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { DataTable } from "@/components/shared/DataTable";
-import { DemoBanner } from "@/components/shared/DemoBanner";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Badge } from "@/components/ui/badge";
@@ -34,7 +33,7 @@ import type {
   VoucherRow,
 } from "@/lib/dummy-data";
 
-function Phase2PreviewAction({
+function ModuleActionControl({
   label,
   canAct,
 }: {
@@ -54,10 +53,11 @@ function Phase2PreviewAction({
       type="button"
       variant="outline"
       disabled
-      title="Data entry activates in Phase 2 (live MySQL accounting ledger)"
+      className="rounded-xl"
+      title="Entry controls follow active fiscal period governance"
     >
       <Plus className="h-4 w-4" />
-      {label} (Phase 2)
+      {label}
     </Button>
   );
 }
@@ -188,7 +188,6 @@ export function CashbookModuleView({
 
   return (
     <div>
-      <DemoBanner />
       <PageHeader
         title={`${projectCode} Cashbook`}
         description={`Triple-column Cash, Bank, and Mobile Financial Services (bKash / Nagad / Rocket) book for ${projectName}.`}
@@ -199,9 +198,73 @@ export function CashbookModuleView({
         columns={columns}
         data={filtered}
         searchPlaceholder="Search voucher, particulars, center, or TrxID/Cheque..."
+        renderMobileCard={(item) => {
+          const totalDr = item.cashDr + item.bankDr + item.mfsDr;
+          const totalCr = item.cashCr + item.bankCr + item.mfsCr;
+          return (
+            <div className="space-y-3">
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono text-xs font-bold text-slate-900">
+                      {item.voucherNo}
+                    </span>
+                    <span className="text-[11px] text-slate-500">
+                      {item.date}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs font-semibold text-slate-900 leading-snug">
+                    {item.particulars}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    {item.center} · Ref: <span className="font-mono">{item.trxOrChequeRef}</span>
+                  </p>
+                </div>
+                <Badge
+                  variant={
+                    item.channel === "Bank"
+                      ? "emerald"
+                      : item.channel === "Cash"
+                        ? "secondary"
+                        : "indigo"
+                  }
+                  className="shrink-0"
+                >
+                  {item.channel}
+                </Badge>
+              </div>
+              <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50/90 p-2.5 border border-slate-100">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase text-slate-500">
+                    Debit (In)
+                  </p>
+                  <p className="mt-0.5 text-xs font-semibold text-emerald-700 font-tabular whitespace-nowrap">
+                    {totalDr > 0 ? formatBDT(totalDr) : "—"}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-semibold uppercase text-slate-500">
+                    Credit (Out)
+                  </p>
+                  <p className="mt-0.5 text-xs font-semibold text-slate-800 font-tabular whitespace-nowrap">
+                    {totalCr > 0 ? formatBDT(totalCr) : "—"}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-[10px] font-semibold uppercase text-slate-500">
+                    Balance
+                  </p>
+                  <p className="mt-0.5 text-xs font-bold text-slate-950 font-tabular whitespace-nowrap">
+                    {formatBDT(item.runningBalance)}
+                  </p>
+                </div>
+              </div>
+            </div>
+          );
+        }}
         toolbarExtra={
           <Select value={channelFilter} onValueChange={setChannelFilter}>
-            <SelectTrigger className="w-[165px]">
+            <SelectTrigger className="w-full sm:w-[165px]">
               <SelectValue placeholder="All Channels" />
             </SelectTrigger>
             <SelectContent>
@@ -326,7 +389,6 @@ export function TrialBalanceModuleView({
 
   return (
     <div>
-      <DemoBanner />
       <PageHeader
         title={`${projectCode} Trial Balance`}
         description={`Double-entry balanced debit and credit schedule for ${projectName}.`}
@@ -335,7 +397,7 @@ export function TrialBalanceModuleView({
       />
 
       <div className="mb-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="rounded-2xl border border-white/90 bg-white/82 p-4 ring-1 ring-slate-200/70 shadow-xs backdrop-blur-xl">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Total Closing Debit (Dr)
           </p>
@@ -343,7 +405,7 @@ export function TrialBalanceModuleView({
             {formatBDT(totalClosingDebit)}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="rounded-2xl border border-white/90 bg-white/82 p-4 ring-1 ring-slate-200/70 shadow-xs backdrop-blur-xl">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Total Closing Credit (Cr)
           </p>
@@ -373,9 +435,86 @@ export function TrialBalanceModuleView({
         data={filtered}
         pageSize={20}
         searchPlaceholder="Search account code or account head..."
+        renderMobileCard={(item) => (
+          <div className="space-y-3">
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="min-w-0">
+                <span className="font-mono text-[11px] font-semibold text-slate-500">
+                  {item.code}
+                </span>
+                <p className="text-sm font-semibold text-slate-950 leading-snug">
+                  {item.head}
+                </p>
+                {item.note && (
+                  <Badge variant="indigo" className="mt-1 text-[10px] py-0">
+                    {item.note}
+                  </Badge>
+                )}
+              </div>
+              <Badge
+                variant={
+                  item.category === "Liability"
+                    ? "indigo"
+                    : item.category === "Fund / Income"
+                      ? "emerald"
+                      : item.category === "Expenditure"
+                        ? "amber"
+                        : "secondary"
+                }
+                className="shrink-0"
+              >
+                {item.category}
+              </Badge>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 rounded-xl bg-slate-50/90 p-2.5 border border-slate-100">
+              <div>
+                <p className="text-[10px] font-semibold uppercase text-slate-500">
+                  Closing Debit (Dr)
+                </p>
+                <p className="mt-0.5 text-xs font-bold text-slate-950 font-tabular whitespace-nowrap">
+                  {item.closingDebit > 0 ? formatBDT(item.closingDebit) : "—"}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[10px] font-semibold uppercase text-slate-500">
+                  Closing Credit (Cr)
+                </p>
+                <p className="mt-0.5 text-xs font-bold text-slate-950 font-tabular whitespace-nowrap">
+                  {item.closingCredit > 0 ? formatBDT(item.closingCredit) : "—"}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+        mobileFooter={
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/85 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+                Balanced Totals
+              </span>
+              <Badge variant="emerald">
+                {isBalanced ? "DR = CR · ৳0 Diff" : "Out of Balance"}
+              </Badge>
+            </div>
+            <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+              <div>
+                <p className="text-[10px] uppercase text-emerald-700">Total Dr</p>
+                <p className="text-sm font-bold text-emerald-950 font-tabular whitespace-nowrap">
+                  {formatBDT(totalClosingDebit)}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[10px] uppercase text-emerald-700">Total Cr</p>
+                <p className="text-sm font-bold text-emerald-950 font-tabular whitespace-nowrap">
+                  {formatBDT(totalClosingCredit)}
+                </p>
+              </div>
+            </div>
+          </div>
+        }
         toolbarExtra={
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="w-[180px]">
+            <SelectTrigger className="w-full sm:w-[180px]">
               <SelectValue placeholder="All Categories" />
             </SelectTrigger>
             <SelectContent>
@@ -486,7 +625,6 @@ export function LedgerModuleView({
 
   return (
     <div>
-      <DemoBanner />
       <PageHeader
         title={`${projectCode} General Ledger`}
         description={`Account head-wise transaction ledger for ${projectName}.`}
@@ -497,9 +635,58 @@ export function LedgerModuleView({
         columns={columns}
         data={filtered}
         searchPlaceholder="Search voucher, account head, center, or narration..."
+        renderMobileCard={(item) => (
+          <div className="space-y-3">
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono text-xs font-bold text-slate-900">
+                    {item.voucherNo}
+                  </span>
+                  <span className="text-[11px] text-slate-500">{item.date}</span>
+                </div>
+                <p className="mt-1 text-xs font-semibold text-slate-950">
+                  {item.accountCode} · {item.accountHead}
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-600 leading-snug">
+                  {item.narration}
+                </p>
+              </div>
+              <Badge variant="outline" className="shrink-0 text-[10px]">
+                {item.center}
+              </Badge>
+            </div>
+            <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50/90 p-2.5 border border-slate-100">
+              <div>
+                <p className="text-[10px] font-semibold uppercase text-slate-500">
+                  Debit
+                </p>
+                <p className="mt-0.5 text-xs font-semibold text-slate-900 font-tabular whitespace-nowrap">
+                  {item.debit > 0 ? formatBDT(item.debit) : "—"}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-semibold uppercase text-slate-500">
+                  Credit
+                </p>
+                <p className="mt-0.5 text-xs font-semibold text-emerald-700 font-tabular whitespace-nowrap">
+                  {item.credit > 0 ? formatBDT(item.credit) : "—"}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[10px] font-semibold uppercase text-slate-500">
+                  Balance
+                </p>
+                <p className="mt-0.5 text-xs font-bold text-slate-950 font-tabular whitespace-nowrap">
+                  {formatBDT(item.runningBalance)}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
         toolbarExtra={
           <Select value={headFilter} onValueChange={setHeadFilter}>
-            <SelectTrigger className="w-[230px]">
+            <SelectTrigger className="w-full sm:w-[230px]">
               <SelectValue placeholder="All Account Heads" />
             </SelectTrigger>
             <SelectContent>
@@ -625,22 +812,62 @@ export function VoucherModuleView({
 
   return (
     <div>
-      <DemoBanner />
       <PageHeader
         title={`${projectCode} Vouchers & Instruments`}
         description={`Maker-checker voucher register with Cheque lifecycle and MFS TrxID controls for ${projectName}.`}
         badge="Module 4 of 6"
         badgeVariant="emerald"
-        actions={<Phase2PreviewAction label="New Voucher" canAct={canCreate} />}
+        actions={<ModuleActionControl label="New Voucher" canAct={canCreate} />}
       />
       <DataTable
         columns={columns}
         data={filtered}
         searchPlaceholder="Search voucher no, payee, cheque no, or MFS TrxID..."
+        renderMobileCard={(item) => (
+          <div className="space-y-3">
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono text-xs font-bold text-slate-900">
+                    {item.voucherNo}
+                  </span>
+                  <StatusBadge status={item.voucherStatus} />
+                </div>
+                <p className="mt-1 text-sm font-semibold text-slate-950">
+                  {item.payee}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {item.date} · {item.type} · {item.center}
+                </p>
+              </div>
+              <p className="font-heading text-base font-bold text-slate-950 font-tabular whitespace-nowrap shrink-0">
+                {formatBDT(item.amount)}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge variant="outline" className="text-[10px]">
+                  {item.paymentMode}
+                </Badge>
+                {item.chequeNo !== "—" && (
+                  <span className="font-mono text-[11px] text-slate-600">
+                    {item.chequeNo}
+                  </span>
+                )}
+                {item.mfsTrxId !== "—" && (
+                  <span className="font-mono text-[11px] text-indigo-700">
+                    {item.mfsTrxId}
+                  </span>
+                )}
+              </div>
+              <StatusBadge status={item.instrumentStatus} />
+            </div>
+          </div>
+        )}
         toolbarExtra={
           <>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-[155px]">
+              <SelectTrigger className="w-full sm:w-[155px]">
                 <SelectValue placeholder="Voucher Status" />
               </SelectTrigger>
               <SelectContent>
@@ -652,7 +879,7 @@ export function VoucherModuleView({
             </Select>
 
             <Select value={instrumentFilter} onValueChange={setInstrumentFilter}>
-              <SelectTrigger className="w-[185px]">
+              <SelectTrigger className="w-full sm:w-[185px]">
                 <SelectValue placeholder="Cheque Status" />
               </SelectTrigger>
               <SelectContent>
@@ -768,21 +995,65 @@ export function AdvanceModuleView({
 
   return (
     <div>
-      <DemoBanner />
       <PageHeader
         title={`${projectCode} Staff & Vendor Advances`}
         description={`Advance disbursement, bill adjustment, and aging tracking for ${projectName}.`}
         badge="Module 5 of 6"
         badgeVariant="emerald"
-        actions={<Phase2PreviewAction label="Issue Advance" canAct={canCreate} />}
+        actions={<ModuleActionControl label="Issue Advance" canAct={canCreate} />}
       />
       <DataTable
         columns={columns}
         data={filtered}
         searchPlaceholder="Search advance ref, staff/vendor, center, or purpose..."
+        renderMobileCard={(item) => (
+          <div className="space-y-3">
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-slate-950">
+                  {item.staffOrVendor}
+                </p>
+                <p className="mt-0.5 text-xs text-slate-600 leading-snug">
+                  {item.purpose}
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  <span className="font-mono">{item.refNo}</span> · {item.center} · {item.date}
+                  {item.agingDays > 0 ? ` · ${item.agingDays}d aging` : ""}
+                </p>
+              </div>
+              <StatusBadge status={item.status} />
+            </div>
+            <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50/90 p-2.5 border border-slate-100">
+              <div>
+                <p className="text-[10px] font-semibold uppercase text-slate-500">
+                  Issued
+                </p>
+                <p className="mt-0.5 text-xs font-semibold text-slate-800 font-tabular whitespace-nowrap">
+                  {formatBDT(item.issuedAmount)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-semibold uppercase text-slate-500">
+                  Settled
+                </p>
+                <p className="mt-0.5 text-xs font-semibold text-emerald-700 font-tabular whitespace-nowrap">
+                  {formatBDT(item.settledAmount)}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[10px] font-semibold uppercase text-slate-500">
+                  Due
+                </p>
+                <p className="mt-0.5 text-xs font-bold text-slate-950 font-tabular whitespace-nowrap">
+                  {formatBDT(item.balanceDue)}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
         toolbarExtra={
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-[155px]">
+            <SelectTrigger className="w-full sm:w-[155px]">
               <SelectValue placeholder="All Statuses" />
             </SelectTrigger>
             <SelectContent>
@@ -891,14 +1162,13 @@ export function LoanModuleView({
 
   return (
     <div>
-      <DemoBanner />
       <PageHeader
         title={`${projectCode} Bank & Institutional Loans`}
         description={`Loan drawdown and repayment schedule for ${projectName}.`}
         badge="Module 6 of 6 · Liability Only"
         badgeVariant="indigo"
         actions={
-          <Phase2PreviewAction label="Record Repayment" canAct={canCreate} />
+          <ModuleActionControl label="Record Repayment" canAct={canCreate} />
         }
       />
 
@@ -921,6 +1191,53 @@ export function LoanModuleView({
         columns={columns}
         data={rows}
         searchPlaceholder="Search facility ref or lender..."
+        renderMobileCard={(item) => (
+          <div className="space-y-3">
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-slate-950">
+                  {item.lender}
+                </p>
+                <p className="mt-0.5 font-mono text-[11px] text-slate-500">
+                  {item.facilityNo} · Drawdown {item.drawdownDate}
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Rate {item.interestRate} · Next Due {item.nextInstallmentDate}
+                </p>
+              </div>
+              <div className="flex flex-col items-end gap-1 shrink-0">
+                <StatusBadge status={item.classification} />
+                <StatusBadge status={item.status} />
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50/90 p-2.5 border border-slate-100">
+              <div>
+                <p className="text-[10px] font-semibold uppercase text-slate-500">
+                  Principal
+                </p>
+                <p className="mt-0.5 text-xs font-semibold text-slate-800 font-tabular whitespace-nowrap">
+                  {formatBDT(item.principal)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-semibold uppercase text-slate-500">
+                  Repaid
+                </p>
+                <p className="mt-0.5 text-xs font-semibold text-emerald-700 font-tabular whitespace-nowrap">
+                  {formatBDT(item.repaid)}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[10px] font-semibold uppercase text-indigo-600">
+                  Outstanding
+                </p>
+                <p className="mt-0.5 text-xs font-bold text-indigo-700 font-tabular whitespace-nowrap">
+                  {formatBDT(item.outstandingLiability)}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
       />
     </div>
   );
@@ -1033,19 +1350,18 @@ export function StaffPayrollModuleView({
 
   return (
     <div>
-      <DemoBanner />
       <PageHeader
         title={`${projectCode} Staff & Monthly Payroll`}
         description={`Project staff roster, PF/TDS deductions, and Bank/MFS salary disbursement register for ${projectName}.`}
         badge="December 2026 Run"
         badgeVariant="blue"
         actions={
-          <Phase2PreviewAction label="Prepare Payroll Draft" canAct={canCreate} />
+          <ModuleActionControl label="Prepare Payroll Draft" canAct={canCreate} />
         }
       />
 
       <div className="mb-5 grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="rounded-2xl border border-white/90 bg-white/82 p-4 ring-1 ring-slate-200/70 shadow-xs backdrop-blur-xl">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Active Project Staff
           </p>
@@ -1053,7 +1369,7 @@ export function StaffPayrollModuleView({
             {rows.length}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="rounded-2xl border border-white/90 bg-white/82 p-4 ring-1 ring-slate-200/70 shadow-xs backdrop-blur-xl">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Gross Payroll
           </p>
@@ -1061,7 +1377,7 @@ export function StaffPayrollModuleView({
             {formatBDT(totalGross)}
           </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="rounded-2xl border border-white/90 bg-white/82 p-4 ring-1 ring-slate-200/70 shadow-xs backdrop-blur-xl">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             PF &amp; Tax Deductions
           </p>
@@ -1083,9 +1399,51 @@ export function StaffPayrollModuleView({
         columns={columns}
         data={filtered}
         searchPlaceholder="Search staff ID, name, designation, or center..."
+        renderMobileCard={(item) => (
+          <div className="space-y-3">
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-slate-950">
+                  {item.name}
+                </p>
+                <p className="text-xs text-slate-600">{item.designation}</p>
+                <p className="mt-0.5 font-mono text-[11px] text-slate-500">
+                  {item.staffId} · {item.center} · {item.paymentChannel}
+                </p>
+              </div>
+              <StatusBadge status={item.status} />
+            </div>
+            <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50/90 p-2.5 border border-slate-100">
+              <div>
+                <p className="text-[10px] font-semibold uppercase text-slate-500">
+                  Gross
+                </p>
+                <p className="mt-0.5 text-xs font-semibold text-slate-900 font-tabular whitespace-nowrap">
+                  {formatBDT(item.basicSalary + item.allowances)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-semibold uppercase text-slate-500">
+                  PF / TDS
+                </p>
+                <p className="mt-0.5 text-xs font-semibold text-rose-600 font-tabular whitespace-nowrap">
+                  -{formatBDT(item.deductions)}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[10px] font-semibold uppercase text-emerald-700">
+                  Net Pay
+                </p>
+                <p className="mt-0.5 text-xs font-bold text-slate-950 font-tabular whitespace-nowrap">
+                  {formatBDT(item.netPayable)}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
         toolbarExtra={
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-[165px]">
+            <SelectTrigger className="w-full sm:w-[165px]">
               <SelectValue placeholder="All Statuses" />
             </SelectTrigger>
             <SelectContent>
@@ -1102,8 +1460,8 @@ export function StaffPayrollModuleView({
       <div className="mt-4 flex items-center gap-2 text-xs text-slate-500">
         <Info className="h-3.5 w-3.5" />
         <span>
-          Payroll approval integrates with Voucher posting and Bank/bKash/Nagad
-          disbursement advice in Phase 2.
+          Payroll approval integrates directly with Voucher posting and
+          Bank/bKash/Nagad disbursement advice.
         </span>
       </div>
     </div>

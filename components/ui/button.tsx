@@ -4,17 +4,17 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 disabled:pointer-events-none disabled:opacity-50 cursor-pointer [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0062FF]/25 disabled:pointer-events-none disabled:opacity-50 cursor-pointer [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-[#0F172A] text-white shadow-xs hover:bg-[#1E293B]",
+        default: "btn-brand-gradient text-white",
         destructive: "bg-red-600 text-white shadow-xs hover:bg-red-700",
         outline:
-          "border border-slate-200 bg-white text-slate-900 shadow-xs hover:bg-slate-50 hover:text-slate-900",
+          "border border-slate-200 bg-white text-slate-900 shadow-xs hover:bg-slate-50 hover:border-slate-300",
         secondary: "bg-slate-100 text-slate-900 hover:bg-slate-200/80",
         ghost: "text-slate-700 hover:bg-slate-100 hover:text-slate-900",
-        link: "text-slate-900 underline-offset-4 hover:underline",
+        link: "text-[#0062FF] underline-offset-4 hover:underline",
         emerald: "bg-[#059669] text-white shadow-xs hover:bg-emerald-700",
       },
       size: {

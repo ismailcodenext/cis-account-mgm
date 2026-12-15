@@ -99,3 +99,26 @@ export interface SerializedAuditLogRow {
   userAgent: string | null;
   createdAt: string;
 }
+
+export type NotificationCategory =
+  | "TREASURY"
+  | "APPROVAL"
+  | "SECURITY"
+  | "ADMIN"
+  | "SYSTEM";
+
+export type NotificationSeverity = "INFO" | "SUCCESS" | "WARNING" | "CRITICAL";
+
+export interface SerializedNotificationRow {
+  id: string;
+  projectId: string | null;
+  projectCode: string | null;
+  title: string;
+  message: string;
+  category: NotificationCategory;
+  severity: NotificationSeverity;
+  actionUrl: string | null;
+  isRead: boolean;
+  readAt: string | null;
+  createdAt: string;
+}

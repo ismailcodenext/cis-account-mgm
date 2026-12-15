@@ -51,6 +51,7 @@ export function AuditLogClient({ logs }: { logs: SerializedAuditLogRow[] }) {
   const [inspectLog, setInspectLog] = useState<SerializedAuditLogRow | null>(
     null
   );
+  const [expandedJsonId, setExpandedJsonId] = useState<string | null>(null);
 
   const actorOptions = useMemo(() => {
     const map = new Map<string, string>();
@@ -195,13 +196,13 @@ export function AuditLogClient({ logs }: { logs: SerializedAuditLogRow[] }) {
       <PageHeader
         title="Security & Audit Logs"
         description="Immutable read-only trail of authentication events, user provisioning, role permission updates, and workspace access changes."
-        badge="Read-Only · Live MySQL"
+        badge="Read-Only · Immutable Trail"
         badgeVariant="indigo"
       />
 
       {/* Filter Bar */}
-      <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="mb-4 rounded-2xl border border-white/90 bg-white/85 p-4 ring-1 ring-slate-200/70 shadow-xs backdrop-blur-xl">
+        <div className="grid grid-cols-1 sm:grid-cols-2 @[1020px]/main:grid-cols-5 gap-3">
           <div className="space-y-1">
             <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               Actor
@@ -302,6 +303,95 @@ export function AuditLogClient({ logs }: { logs: SerializedAuditLogRow[] }) {
         searchPlaceholder="Search audit entries by actor, action, IP, or entity..."
         emptyMessage="No audit log records match the selected filters."
         onRowClick={(row) => setInspectLog(row)}
+        renderMobileCard={(log) => {
+          const isExpanded = expandedJsonId === log.id;
+          return (
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Badge variant={getActionBadgeVariant(log.action)}>
+                  {log.action}
+                </Badge>
+                <span className="font-mono text-[11px] text-slate-500">
+                  {formatDateTime(log.createdAt)}
+                </span>
+              </div>
+
+              <div>
+                <p className="text-sm font-semibold text-slate-950">
+                  {log.actorName}
+                </p>
+                {log.actorEmail && (
+                  <p className="text-xs text-slate-500 truncate">
+                    {log.actorEmail}
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 rounded-xl bg-slate-50/90 p-2.5 border border-slate-100 text-xs">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-semibold uppercase text-slate-500">
+                    Entity
+                  </p>
+                  <p className="mt-0.5 font-medium text-slate-900 truncate">
+                    {log.entityType}
+                  </p>
+                  {log.entityId && (
+                    <p className="font-mono text-[10px] text-slate-400 truncate">
+                      {log.entityId}
+                    </p>
+                  )}
+                </div>
+                <div className="min-w-0 text-right">
+                  <p className="text-[10px] font-semibold uppercase text-slate-500">
+                    IP Address
+                  </p>
+                  <p className="mt-0.5 font-mono text-xs text-slate-700 truncate">
+                    {log.ipAddress ?? "—"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="flex-1 min-h-[36px] rounded-xl text-xs"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setExpandedJsonId((prev) =>
+                      prev === log.id ? null : log.id
+                    );
+                  }}
+                >
+                  <Code2 className="h-3.5 w-3.5" />
+                  {isExpanded ? "Hide JSON" : "Toggle JSON"}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="min-h-[36px] rounded-xl text-xs text-[#0B46B8]"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setInspectLog(log);
+                  }}
+                >
+                  Full Details
+                </Button>
+              </div>
+
+              {isExpanded && (
+                <pre
+                  onClick={(e) => e.stopPropagation()}
+                  className="max-h-52 overflow-auto rounded-xl bg-slate-950 p-3 font-mono text-[11px] text-emerald-300"
+                >
+                  {JSON.stringify(log.metadata ?? {}, null, 2)}
+                </pre>
+              )}
+            </div>
+          );
+        }}
       />
 
       <Dialog
@@ -317,7 +407,7 @@ export function AuditLogClient({ logs }: { logs: SerializedAuditLogRow[] }) {
               Audit Record Detail
             </DialogTitle>
             <DialogDescription>
-              Recorded {formatDateTime(inspectLog?.createdAt)} · Immutable MySQL
+              Recorded {formatDateTime(inspectLog?.createdAt)} · Immutable Audit
               Log ID{" "}
               <span className="font-mono text-slate-700">{inspectLog?.id}</span>
             </DialogDescription>
