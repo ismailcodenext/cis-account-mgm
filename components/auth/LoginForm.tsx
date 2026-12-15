@@ -22,7 +22,6 @@ import { loginAction } from "@/actions/auth.actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 
 const loginFormSchema = z.object({
   identifier: z
@@ -36,11 +35,10 @@ type LoginFormValues = z.infer<typeof loginFormSchema>;
 
 interface DemoAccountShortcut {
   roleLabel: string;
-  name: string;
+  shortLabel: string;
   email: string;
   password: string;
   scopeBadge: string;
-  badgeVariant: "emerald" | "blue" | "amber" | "secondary" | "indigo";
   accentClasses: string;
   icon: "admin" | "manager" | "accountant" | "hr" | "auditor";
 }
@@ -48,51 +46,46 @@ interface DemoAccountShortcut {
 const DEMO_ACCOUNTS: DemoAccountShortcut[] = [
   {
     roleLabel: "Admin",
-    name: "Tariqul Islam",
+    shortLabel: "Admin",
     email: "admin@cis-bd.org",
     password: "CisAdmin@2026!",
-    scopeBadge: "All Workspaces + Admin",
-    badgeVariant: "emerald",
+    scopeBadge: "All + Admin",
     accentClasses: "bg-[#0F172A] text-emerald-400 border-slate-800",
     icon: "admin",
   },
   {
     roleLabel: "Accounts Manager",
-    name: "Farhana Rahman",
+    shortLabel: "Accounts Mgr",
     email: "manager@cis-bd.org",
     password: "CisManager@2026!",
-    scopeBadge: "Checker · 4 Scopes",
-    badgeVariant: "blue",
+    scopeBadge: "Checker · 4",
     accentClasses: "bg-blue-50 text-blue-700 border-blue-200",
     icon: "manager",
   },
   {
     roleLabel: "Project Accountant",
-    name: "Kamrul Hasan",
+    shortLabel: "NPF Accountant",
     email: "npf.accountant@cis-bd.org",
     password: "CisNpf@2026!",
-    scopeBadge: "NPF Only (Isolated)",
-    badgeVariant: "amber",
+    scopeBadge: "NPF Only",
     accentClasses: "bg-amber-50 text-amber-700 border-amber-200",
     icon: "accountant",
   },
   {
     roleLabel: "HR / Admin Officer",
-    name: "Nusrat Jahan",
+    shortLabel: "HR / Admin",
     email: "hr@cis-bd.org",
     password: "CisHr@2026!",
-    scopeBadge: "GENERAL + NPF",
-    badgeVariant: "secondary",
+    scopeBadge: "GEN + NPF",
     accentClasses: "bg-slate-100 text-slate-700 border-slate-200",
     icon: "hr",
   },
   {
     roleLabel: "External Auditor",
-    name: "Mahmudul Karim FCA",
+    shortLabel: "Ext. Auditor",
     email: "auditor@cis-bd.org",
     password: "CisAudit@2026!",
-    scopeBadge: "Read-Only · 4 Scopes",
-    badgeVariant: "indigo",
+    scopeBadge: "Read-Only",
     accentClasses: "bg-indigo-50 text-indigo-700 border-indigo-200",
     icon: "auditor",
   },
@@ -101,15 +94,15 @@ const DEMO_ACCOUNTS: DemoAccountShortcut[] = [
 function ShortcutIcon({ type }: { type: DemoAccountShortcut["icon"] }) {
   switch (type) {
     case "admin":
-      return <ShieldCheck className="h-4 w-4" />;
+      return <ShieldCheck className="h-3.5 w-3.5" />;
     case "manager":
-      return <CheckCircle2 className="h-4 w-4" />;
+      return <CheckCircle2 className="h-3.5 w-3.5" />;
     case "accountant":
-      return <FolderLock className="h-4 w-4" />;
+      return <FolderLock className="h-3.5 w-3.5" />;
     case "hr":
-      return <Users className="h-4 w-4" />;
+      return <Users className="h-3.5 w-3.5" />;
     case "auditor":
-      return <Eye className="h-4 w-4" />;
+      return <Eye className="h-3.5 w-3.5" />;
   }
 }
 
@@ -172,8 +165,8 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
   };
 
   return (
-    <div className="space-y-6">
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+    <div className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5" noValidate>
         {serverError && (
           <div
             role="alert"
@@ -244,20 +237,20 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
         </Button>
       </form>
 
-      {/* 1-Click Demo Role Shortcuts */}
+      {/* Compact 1-Click Demo Role Shortcuts */}
       {showDemoShortcuts && (
-        <div className="space-y-3 pt-1">
+        <div className="space-y-2.5 pt-0.5">
           <div className="relative flex items-center justify-center">
             <div className="absolute inset-0 flex items-center">
               <span className="w-full border-t border-slate-200" />
             </div>
-            <span className="relative inline-flex items-center gap-1.5 bg-white px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+            <span className="relative inline-flex items-center gap-1.5 bg-white px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <Sparkles className="h-3 w-3 text-amber-500" />
               One-Click Demo Access
             </span>
           </div>
 
-          <div className="grid grid-cols-1 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {DEMO_ACCOUNTS.map((account) => {
               const isLoadingThis =
                 isPending && activeShortcutEmail === account.email;
@@ -266,39 +259,29 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
                   key={account.email}
                   type="button"
                   disabled={isPending}
+                  title={`Sign in as ${account.roleLabel} (${account.email})`}
                   onClick={() => handleOneClickLogin(account)}
-                  className="group flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-slate-50/60 px-3.5 py-2.5 text-left transition-all hover:border-[#0F172A] hover:bg-white hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                  className="group flex flex-col justify-between rounded-lg border border-slate-200/90 bg-slate-50/70 p-2.5 text-left transition-all hover:border-[#0F172A] hover:bg-white hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center justify-between gap-1.5">
                     <div
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${account.accentClasses}`}
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border ${account.accentClasses}`}
                     >
                       <ShortcutIcon type={account.icon} />
                     </div>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-sm font-semibold text-slate-900 leading-none">
-                          {account.roleLabel}
-                        </span>
-                        <Badge
-                          variant={account.badgeVariant}
-                          className="text-[10px] py-0 px-1.5 font-medium"
-                        >
-                          {account.scopeBadge}
-                        </Badge>
-                      </div>
-                      <p className="mt-1 truncate font-mono text-[11px] text-slate-500">
-                        {account.email}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white border border-slate-200 text-slate-400 transition-colors group-hover:border-[#0F172A] group-hover:bg-[#0F172A] group-hover:text-white">
                     {isLoadingThis ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-700 group-hover:text-white" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-700" />
                     ) : (
-                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                      <ArrowRight className="h-3 w-3 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-900" />
                     )}
+                  </div>
+                  <div className="mt-2 min-w-0">
+                    <p className="truncate text-xs font-semibold text-slate-900 leading-tight">
+                      {account.shortLabel}
+                    </p>
+                    <p className="mt-0.5 truncate text-[10px] font-medium text-slate-500">
+                      {account.scopeBadge}
+                    </p>
                   </div>
                 </button>
               );
@@ -307,16 +290,11 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
         </div>
       )}
 
-      <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3 text-xs text-slate-600">
-        <p className="font-semibold text-slate-700 mb-0.5">
-          Security Policy Notice
-        </p>
-        <p className="leading-relaxed">
-          Accounts lock automatically for 15 minutes after 5 consecutive failed
-          sign-in attempts. Every sign-in creates a live MySQL session and audit
-          entry.
-        </p>
-      </div>
+      <p className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-[11px] leading-relaxed text-slate-500">
+        <span className="font-semibold text-slate-700">Security:</span> Accounts
+        lock for 15 min after 5 failed attempts. All logins create live MySQL
+        sessions &amp; audit logs.
+      </p>
     </div>
   );
 }

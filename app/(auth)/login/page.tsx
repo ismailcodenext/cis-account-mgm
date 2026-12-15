@@ -116,9 +116,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       </div>
 
       {/* Right Authentication Form Panel */}
-      <div className="lg:col-span-7 xl:col-span-7 flex flex-col justify-center items-center px-5 py-8 sm:px-6 sm:py-10">
-        <div className="w-full max-w-lg">
-          <div className="mb-6 flex items-center gap-3 lg:hidden">
+      <div className="lg:col-span-7 xl:col-span-7 flex flex-col justify-center items-center px-5 py-6">
+        <div className="w-full max-w-md">
+          <div className="mb-5 flex items-center gap-3 lg:hidden">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F172A] text-emerald-400 font-bold text-base">
               CIS
             </div>
@@ -128,13 +128,13 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
-            <div className="mb-5">
-              <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="mb-4">
+              <h2 className="text-xl font-bold tracking-tight text-slate-900">
                 Sign in to CIS Accounts
               </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Use your CIS credentials or pick a demo role below for instant
+              <p className="mt-1 text-xs text-slate-500">
+                Enter your CIS credentials or pick a demo role below for instant
                 1-click access.
               </p>
             </div>
@@ -142,7 +142,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             <LoginForm nextPath={params.next} />
           </div>
 
-          <p className="mt-5 text-center text-xs text-slate-500">
+          <p className="mt-4 text-center text-xs text-slate-500">
             Protected by CIS RBAC &amp; Audit Governance. Unauthorized access
             attempts are recorded.
           </p>
