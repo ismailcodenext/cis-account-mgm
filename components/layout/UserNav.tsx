@@ -34,7 +34,7 @@ export function UserNav({ name, email, roleName }: UserNavProps) {
   };
 
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
@@ -55,7 +55,7 @@ export function UserNav({ name, email, roleName }: UserNavProps) {
         </button>
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent align="end" className="w-60">
+      <DropdownMenuContent align="end" collisionPadding={12} className="w-60">
         <DropdownMenuLabel className="normal-case tracking-normal font-normal">
           <p className="text-sm font-semibold text-slate-900">{name}</p>
           <p className="text-xs text-slate-500 truncate">{email}</p>

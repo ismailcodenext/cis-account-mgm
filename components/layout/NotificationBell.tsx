@@ -520,7 +520,7 @@ export function NotificationBell({
           )}
 
           {/* Scrollable List */}
-          <div className="max-h-[380px] sm:max-h-[400px] overflow-y-auto divide-y divide-slate-100">
+          <div className="max-h-[380px] sm:max-h-[400px] overflow-y-auto divide-y divide-slate-100 scrollbar-slim">
             {displayedItems.length === 0 ? (
               <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1668E8]/10 text-[#0B46B8] ring-1 ring-[#1668E8]/20">

@@ -17,8 +17,10 @@ import {
 } from "@/components/ui/select";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -400,25 +402,21 @@ export function AuditLogClient({ logs }: { logs: SerializedAuditLogRow[] }) {
           if (!open) setInspectLog(null);
         }}
       >
-        <DialogContent className="max-w-xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Shield className="h-4 w-4 text-slate-600" />
-              Audit Record Detail
-            </DialogTitle>
+        <DialogContent className="sm:max-w-[600px]">
+          <DialogHeader icon={<Shield className="h-4 w-4" />}>
+            <DialogTitle>Audit Record Detail</DialogTitle>
             <DialogDescription>
-              Recorded {formatDateTime(inspectLog?.createdAt)} · Immutable Audit
-              Log ID{" "}
+              Recorded {formatDateTime(inspectLog?.createdAt)} · ID{" "}
               <span className="font-mono text-slate-700">{inspectLog?.id}</span>
             </DialogDescription>
           </DialogHeader>
 
           {inspectLog && (
-            <div className="space-y-4 text-sm">
-              <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs">
+            <DialogBody className="space-y-4 text-sm">
+              <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs sm:grid-cols-2">
                 <div>
                   <span className="text-slate-500">Actor</span>
-                  <p className="font-semibold text-slate-900 mt-0.5">
+                  <p className="mt-0.5 font-semibold text-slate-900">
                     {inspectLog.actorName}
                   </p>
                   {inspectLog.actorEmail && (
@@ -435,35 +433,46 @@ export function AuditLogClient({ logs }: { logs: SerializedAuditLogRow[] }) {
                 </div>
                 <div>
                   <span className="text-slate-500">Entity</span>
-                  <p className="font-medium text-slate-900 mt-0.5">
+                  <p className="mt-0.5 font-medium text-slate-900">
                     {inspectLog.entityType}{" "}
                     {inspectLog.entityId ? `(${inspectLog.entityId})` : ""}
                   </p>
                 </div>
                 <div>
                   <span className="text-slate-500">IP Address</span>
-                  <p className="font-mono text-slate-800 mt-0.5">
+                  <p className="mt-0.5 font-mono text-slate-800">
                     {inspectLog.ipAddress ?? "Unknown"}
                   </p>
                 </div>
-                <div className="col-span-2">
+                <div className="sm:col-span-2">
                   <span className="text-slate-500">User-Agent</span>
-                  <p className="font-mono text-[11px] text-slate-700 mt-0.5 break-all">
+                  <p className="mt-0.5 break-all font-mono text-[11px] text-slate-700">
                     {inspectLog.userAgent ?? "Not captured"}
                   </p>
                 </div>
               </div>
 
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Structured JSON Metadata
                 </p>
-                <pre className="rounded-lg bg-[#0F172A] p-4 text-xs font-mono text-emerald-300 overflow-x-auto leading-relaxed">
+                <pre className="overflow-x-auto rounded-xl bg-[#0F172A] p-3.5 font-mono text-xs leading-relaxed text-emerald-300">
                   {JSON.stringify(inspectLog.metadata ?? {}, null, 2)}
                 </pre>
               </div>
-            </div>
+            </DialogBody>
           )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9 px-4"
+              onClick={() => setInspectLog(null)}
+            >
+              Close
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

@@ -1,9 +1,11 @@
 "use client";
 
 import * as React from "react";
+import { AlertTriangle, Loader2, ShieldAlert } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
+  AlertDialogBody,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -35,11 +37,35 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
+      <AlertDialogContent
+        className="sm:max-w-[440px]"
+        accentClassName={
+          destructive
+            ? "bg-gradient-to-r from-rose-600 to-red-500"
+            : undefined
+        }
+      >
+        <AlertDialogHeader
+          icon={
+            destructive ? (
+              <AlertTriangle className="h-4 w-4" />
+            ) : (
+              <ShieldAlert className="h-4 w-4" />
+            )
+          }
+          iconClassName={
+            destructive
+              ? "border-rose-200/80 bg-rose-50 text-rose-600"
+              : undefined
+          }
+        >
           <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+
+        <AlertDialogBody>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogBody>
+
         <AlertDialogFooter>
           <AlertDialogCancel disabled={loading}>Cancel</AlertDialogCancel>
           <AlertDialogAction
@@ -48,13 +74,16 @@ export function ConfirmDialog({
               onConfirm();
             }}
             disabled={loading}
-            className={
-              destructive
-                ? "bg-red-600 text-white hover:bg-red-700"
-                : undefined
-            }
+            variant={destructive ? "destructive" : "default"}
           >
-            {loading ? "Processing..." : confirmLabel}
+            {loading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Processing...
+              </>
+            ) : (
+              confirmLabel
+            )}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

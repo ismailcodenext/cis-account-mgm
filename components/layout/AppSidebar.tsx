@@ -440,7 +440,7 @@ export function AppSidebar({
       {/* Navigation Body: State 1 (Root) <-> State 2 (Drill-Down Sub-Menu) */}
       <nav
         aria-label="Workspace navigation"
-        className="flex-1 overflow-y-auto px-3.5 py-4"
+        className="flex-1 overflow-y-auto px-3.5 py-4 scrollbar-on-blue"
       >
         {activeDrillGroup ? (
           /* STATE 2: Expanded Drill-Down Sub-Menu */
@@ -785,7 +785,7 @@ export function AppSidebar({
       {/* Collapsed Icon Stack */}
       <nav
         aria-label="Workspace icon navigation"
-        className="flex-1 w-full overflow-y-auto py-4"
+        className="flex-1 w-full overflow-y-auto py-4 scrollbar-on-blue"
       >
         <ul className="flex flex-col items-center gap-2">
           {items.map((node) => {
@@ -1029,7 +1029,7 @@ export function AppSidebar({
             </div>
 
             {/* Flyout Child Links */}
-            <ul className="space-y-1">
+            <ul className="max-h-[70vh] overflow-y-auto space-y-1 scrollbar-on-blue">
               {activeFlyoutNode.children?.map((child) => {
                 const ChildIcon = ICON_MAP[child.icon];
                 const isActive = isChildRouteActive(
@@ -1127,7 +1127,7 @@ export function AppSidebar({
               </span>
             </div>
 
-            <ul className="space-y-1">
+            <ul className="max-h-[70vh] overflow-y-auto space-y-1 scrollbar-on-blue">
               {workspaces.map((ws) => {
                 const isCurrent = ws.id === activeWorkspace?.id;
                 return (
