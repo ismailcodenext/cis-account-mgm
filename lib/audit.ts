@@ -19,19 +19,23 @@ export async function getRequestMetadata(): Promise<RequestInfo> {
   }
 }
 
-export async function logAuditEvent(params: {
-  actorId: string | null;
-  action: string;
-  entityType: string;
-  entityId?: string | null;
-  projectId?: string | null;
-  metadata?: Prisma.InputJsonValue;
-  reqInfo?: RequestInfo;
-}): Promise<void> {
+export async function logAuditEvent(
+  params: {
+    actorId: string | null;
+    action: string;
+    entityType: string;
+    entityId?: string | null;
+    projectId?: string | null;
+    metadata?: Prisma.InputJsonValue;
+    reqInfo?: RequestInfo;
+  },
+  tx?: Prisma.TransactionClient
+): Promise<void> {
   try {
     const reqInfo = params.reqInfo ?? (await getRequestMetadata());
+    const client = tx ?? prisma;
 
-    await prisma.auditLog.create({
+    await client.auditLog.create({
       data: {
         userId: params.actorId,
         projectId: params.projectId ?? null,

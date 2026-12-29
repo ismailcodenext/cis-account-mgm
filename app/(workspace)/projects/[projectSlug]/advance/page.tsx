@@ -1,24 +1,20 @@
-import { hasPermission, requirePermission, requireProjectAccess } from "@/lib/rbac";
-import { getProjectAdvanceRows } from "@/lib/dummy-data";
-import { AdvanceModuleView } from "@/components/dashboard/ProjectModuleViews";
+import { forbidden, redirect } from "next/navigation";
+import { hasProjectAccess, requireProjectAccess } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
-export default async function ProjectAdvancePage({
+export default async function ProjectAdvanceRedirectPage({
   params,
 }: {
   params: Promise<{ projectSlug: string }>;
 }) {
   const { projectSlug } = await params;
-  const { auth, workspace } = await requireProjectAccess(projectSlug);
-  await requirePermission("advance.view");
+  const { auth } = await requireProjectAccess(projectSlug);
 
-  return (
-    <AdvanceModuleView
-      projectName={workspace.name}
-      projectCode={workspace.code}
-      rows={getProjectAdvanceRows(workspace.slug)}
-      canCreate={hasPermission(auth, "advance.create")}
-    />
-  );
+  // Advances are governed exclusively within GENERAL central workspace
+  if (hasProjectAccess(auth, "general")) {
+    redirect("/general/advance");
+  }
+
+  forbidden();
 }

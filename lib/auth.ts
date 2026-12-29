@@ -199,6 +199,8 @@ export const getCurrentSession = cache(async (): Promise<AuthContext | null> => 
                     slug: true,
                     name: true,
                     description: true,
+                    donorName: true,
+                    centersCount: true,
                     isGeneral: true,
                     isActive: true,
                     _count: {
@@ -234,32 +236,41 @@ export const getCurrentSession = cache(async (): Promise<AuthContext | null> => 
   let allowedWorkspaces: WorkspaceSummary[];
 
   if (session.user.role.hasAllProjectsAccess) {
-    const allProjects = await prisma.project.findMany({
-      where: { isActive: true },
-      orderBy: [{ isGeneral: "desc" }, { name: "asc" }],
-      select: {
-        id: true,
-        code: true,
-        slug: true,
-        name: true,
-        description: true,
-        isGeneral: true,
-        isActive: true,
-        _count: {
-          select: { centers: true },
+    try {
+      const allProjects = await prisma.project.findMany({
+        where: { isActive: true },
+        orderBy: [{ isGeneral: "desc" }, { name: "asc" }],
+        select: {
+          id: true,
+          code: true,
+          slug: true,
+          name: true,
+          description: true,
+          donorName: true,
+          centersCount: true,
+          isGeneral: true,
+          isActive: true,
+          _count: {
+            select: { centers: true },
+          },
         },
-      },
-    });
-    allowedWorkspaces = allProjects.map((p) => ({
-      id: p.id,
-      code: p.code,
-      slug: p.slug,
-      name: p.name,
-      description: p.description,
-      isGeneral: p.isGeneral,
-      isActive: p.isActive,
-      centerCount: p._count.centers,
-    }));
+      });
+      allowedWorkspaces = allProjects.map((p) => ({
+        id: p.id,
+        code: p.code,
+        slug: p.slug,
+        name: p.name,
+        description: p.description,
+        donorName: p.donorName,
+        centersCount: p.centersCount,
+        isGeneral: p.isGeneral,
+        isActive: p.isActive,
+        centerCount: Math.max(p._count.centers, p.centersCount),
+      }));
+    } catch (error) {
+      console.error("[Auth] Failed to load active workspaces:", error);
+      return null;
+    }
   } else {
     allowedWorkspaces = session.user.projectAccesses
       .map((a) => a.project)
@@ -274,9 +285,11 @@ export const getCurrentSession = cache(async (): Promise<AuthContext | null> => 
         slug: p.slug,
         name: p.name,
         description: p.description,
+        donorName: p.donorName,
+        centersCount: p.centersCount,
         isGeneral: p.isGeneral,
         isActive: p.isActive,
-        centerCount: p._count.centers,
+        centerCount: Math.max(p._count.centers, p.centersCount),
       }));
   }
 

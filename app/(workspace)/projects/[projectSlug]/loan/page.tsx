@@ -1,24 +1,20 @@
-import { hasPermission, requirePermission, requireProjectAccess } from "@/lib/rbac";
-import { getProjectLoanRows } from "@/lib/dummy-data";
-import { LoanModuleView } from "@/components/dashboard/ProjectModuleViews";
+import { forbidden, redirect } from "next/navigation";
+import { hasProjectAccess, requireProjectAccess } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
-export default async function ProjectLoanPage({
+export default async function ProjectLoanRedirectPage({
   params,
 }: {
   params: Promise<{ projectSlug: string }>;
 }) {
   const { projectSlug } = await params;
-  const { auth, workspace } = await requireProjectAccess(projectSlug);
-  await requirePermission("loan.view");
+  const { auth } = await requireProjectAccess(projectSlug);
 
-  return (
-    <LoanModuleView
-      projectName={workspace.name}
-      projectCode={workspace.code}
-      rows={getProjectLoanRows(workspace.slug)}
-      canCreate={hasPermission(auth, "loan.create")}
-    />
-  );
+  // Institutional & Bank Loans are governed exclusively within GENERAL central workspace
+  if (hasProjectAccess(auth, "general")) {
+    redirect("/general/loan");
+  }
+
+  forbidden();
 }

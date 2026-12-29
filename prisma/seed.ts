@@ -1,22 +1,35 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { ALL_PERMISSION_KEYS, PERMISSIONS } from "../config/permissions";
+import { seedProjectAccountingDefaults } from "../lib/accounting-defaults";
 
 const prisma = new PrismaClient();
 
-const PROJECTS_SEED = [
+const PROJECTS_SEED: Array<{
+  code: string;
+  slug: string;
+  name: string;
+  donorName: string | null;
+  centersCount: number;
+  description: string;
+  isGeneral: boolean;
+}> = [
   {
     code: "GENERAL",
     slug: "general",
-    name: "GENERAL (Central Mother Workspace)",
+    name: "GENERAL (Central)",
+    donorName: "Community Initiative Society",
+    centersCount: 0,
     description:
-      "Consolidated multi-project financial overview, head office administrative expenses, and central liquidity control.",
+      "Consolidated multi-project financial overview, head office administrative expenses, advances, loans, and central liquidity control.",
     isGeneral: true,
   },
   {
     code: "NPF",
     slug: "npf",
-    name: "NPF Project",
+    name: "NPF",
+    donorName: "National Primary Health Fund",
+    centersCount: 3,
     description:
       "National Primary Healthcare & Community Resilience Fund managed across regional health centers.",
     isGeneral: false,
@@ -24,7 +37,9 @@ const PROJECTS_SEED = [
   {
     code: "DANISH_TV",
     slug: "danish-tv",
-    name: "DANISH TV Project",
+    name: "DANISH TV",
+    donorName: "Danish TV Grant Program",
+    centersCount: 2,
     description:
       "Danish Media & Community Awareness Health Initiative funded via foreign grant installments.",
     isGeneral: false,
@@ -32,9 +47,31 @@ const PROJECTS_SEED = [
   {
     code: "DFAT",
     slug: "dfat",
-    name: "DFAT Project",
+    name: "DFAT",
+    donorName: "DFAT Foreign Aid Program",
+    centersCount: 3,
     description:
       "Department of Foreign Affairs & Trade (Australia) Maternal Health & Livelihood Support Program.",
+    isGeneral: false,
+  },
+  {
+    code: "CAMP_14_ROHINGYA",
+    slug: "camp-14-rohingya",
+    name: "Camp 14 Rohingya",
+    donorName: "Rohingya Humanitarian Response — Camp 14",
+    centersCount: 1,
+    description:
+      "Primary health, protection, and humanitarian response operations in Rohingya Camp 14, Cox's Bazar.",
+    isGeneral: false,
+  },
+  {
+    code: "CAMP_15_ROHINGYA",
+    slug: "camp-15-rohingya",
+    name: "Camp 15 Rohingya",
+    donorName: "Rohingya Humanitarian Response — Camp 15",
+    centersCount: 1,
+    description:
+      "Primary health, nutrition, and emergency community support operations in Rohingya Camp 15, Cox's Bazar.",
     isGeneral: false,
   },
 ];
@@ -87,6 +124,18 @@ const CENTERS_SEED = [
     code: "CTR-08",
     name: "Center 08 - Cox's Bazar Field Post",
     location: "Ukhiya, Cox's Bazar",
+  },
+  {
+    projectCode: "CAMP_14_ROHINGYA",
+    code: "CTR-09",
+    name: "Center 09 - Camp 14 Health Post",
+    location: "Hakimpara, Ukhiya, Cox's Bazar",
+  },
+  {
+    projectCode: "CAMP_15_ROHINGYA",
+    code: "CTR-10",
+    name: "Center 10 - Camp 15 Health Post",
+    location: "Jamtoli, Ukhiya, Cox's Bazar",
   },
 ];
 
@@ -147,13 +196,20 @@ const ROLES_SEED: Array<{
       "staff_payroll.export",
       "reports.view",
       "reports.export",
+      "accounts.coa.manage",
+      "accounts.treasury.manage",
+      "accounts.voucher.create",
+      "accounts.voucher.approve",
+      "accounts.advance.manage",
+      "accounts.loan.manage",
+      "payroll.manage",
     ],
   },
   {
     name: "Project Accountant",
     slug: "project-accountant",
     description:
-      "Maker role restricted to assigned project workspaces for draft vouchers, advances, loans, cheque issue, and payroll drafts.",
+      "Maker role restricted to assigned project workspaces for draft vouchers, cheque issue, and payroll drafts.",
     isSystem: true,
     hasAllProjectsAccess: false,
     permissionKeys: [
@@ -176,6 +232,7 @@ const ROLES_SEED: Array<{
       "staff_payroll.create",
       "staff_payroll.edit",
       "reports.view",
+      "accounts.voucher.create",
     ],
   },
   {
@@ -191,6 +248,7 @@ const ROLES_SEED: Array<{
       "staff_payroll.create",
       "staff_payroll.edit",
       "staff_payroll.export",
+      "payroll.manage",
       "advance.view",
       "advance.create",
       "reports.view",
@@ -238,7 +296,14 @@ const DEMO_USERS_SEED: Array<{
     phone: "+880 1711-000101",
     designation: "Director of Finance & IT",
     roleSlug: "admin",
-    projectCodes: ["GENERAL", "NPF", "DANISH_TV", "DFAT"],
+    projectCodes: [
+      "GENERAL",
+      "NPF",
+      "DANISH_TV",
+      "DFAT",
+      "CAMP_14_ROHINGYA",
+      "CAMP_15_ROHINGYA",
+    ],
   },
   {
     name: "Farhana Rahman",
@@ -248,7 +313,14 @@ const DEMO_USERS_SEED: Array<{
     phone: "+880 1711-000102",
     designation: "Senior Accounts Manager",
     roleSlug: "accounts-manager",
-    projectCodes: ["GENERAL", "NPF", "DANISH_TV", "DFAT"],
+    projectCodes: [
+      "GENERAL",
+      "NPF",
+      "DANISH_TV",
+      "DFAT",
+      "CAMP_14_ROHINGYA",
+      "CAMP_15_ROHINGYA",
+    ],
   },
   {
     name: "Kamrul Hasan",
@@ -278,7 +350,14 @@ const DEMO_USERS_SEED: Array<{
     phone: "+880 1711-000105",
     designation: "External Compliance Auditor",
     roleSlug: "external-auditor",
-    projectCodes: ["GENERAL", "NPF", "DANISH_TV", "DFAT"],
+    projectCodes: [
+      "GENERAL",
+      "NPF",
+      "DANISH_TV",
+      "DFAT",
+      "CAMP_14_ROHINGYA",
+      "CAMP_15_ROHINGYA",
+    ],
   },
 ];
 
@@ -314,14 +393,17 @@ async function main() {
       update: {
         slug: proj.slug,
         name: proj.name,
+        donorName: proj.donorName,
+        centersCount: proj.centersCount,
         description: proj.description,
         isGeneral: proj.isGeneral,
-        isActive: true,
       },
       create: {
         code: proj.code,
         slug: proj.slug,
         name: proj.name,
+        donorName: proj.donorName,
+        centersCount: proj.centersCount,
         description: proj.description,
         isGeneral: proj.isGeneral,
         isActive: true,
@@ -329,7 +411,28 @@ async function main() {
     });
     projectMap.set(saved.code, saved.id);
   }
-  console.log(`  ✔ Upserted ${projectMap.size} workspaces (GENERAL + 3 Projects).`);
+  console.log(
+    `  ✔ Upserted ${projectMap.size} workspaces (GENERAL + ${projectMap.size - 1} Projects).`
+  );
+
+  // 2b. Idempotently seed starter Chart of Accounts & Treasury Accounts for all 6 workspaces
+  let totalHeads = 0;
+  let totalTreasury = 0;
+  for (const proj of PROJECTS_SEED) {
+    const projectId = projectMap.get(proj.code);
+    if (!projectId) continue;
+    const seeded = await seedProjectAccountingDefaults(prisma, {
+      projectId,
+      projectCode: proj.code,
+      projectName: proj.name,
+      isGeneral: proj.isGeneral,
+    });
+    totalHeads += seeded.headsCreatedOrVerified;
+    totalTreasury += seeded.treasuryCreatedOrVerified;
+  }
+  console.log(
+    `  ✔ Ensured ${totalHeads} starter Account Heads & ${totalTreasury} Treasury Accounts across ${projectMap.size} workspaces.`
+  );
 
   // 3. Upsert Centers
   let centerCount = 0;
@@ -385,65 +488,69 @@ async function main() {
       .map((k) => permissionMap.get(k))
       .filter((id): id is string => Boolean(id));
 
-    await prisma.$transaction([
-      prisma.rolePermission.deleteMany({ where: { roleId: role.id } }),
-      prisma.rolePermission.createMany({
+    // Additive sync so re-seeding never wipes live admin permission customizations
+    if (desiredPermissionIds.length > 0) {
+      await prisma.rolePermission.createMany({
         data: desiredPermissionIds.map((permissionId) => ({
           roleId: role.id,
           permissionId,
         })),
         skipDuplicates: true,
-      }),
-    ]);
+      });
+    }
   }
-  console.log(`  ✔ Upserted ${roleMap.size} canonical system roles with permissions.`);
+  console.log(`  ✔ Upserted ${roleMap.size} canonical system roles with additive permissions.`);
 
-  // 5. Upsert Demo Users & Project Access
+  // 5. Upsert Demo Users & Additive Project Access
   const userMap = new Map<string, string>();
   for (const userDef of DEMO_USERS_SEED) {
     const roleId = roleMap.get(userDef.roleSlug);
     if (!roleId) continue;
 
-    const passwordHash = await bcrypt.hash(userDef.password, 12);
-
-    const user = await prisma.user.upsert({
+    const existingUser = await prisma.user.findUnique({
       where: { email: userDef.email },
-      update: {
-        name: userDef.name,
-        username: userDef.username,
-        phone: userDef.phone,
-        designation: userDef.designation,
-        roleId,
-        isActive: true,
-      },
-      create: {
-        name: userDef.name,
-        email: userDef.email,
-        username: userDef.username,
-        passwordHash,
-        phone: userDef.phone,
-        designation: userDef.designation,
-        roleId,
-        isActive: true,
-        mustChangePassword: false,
-      },
+      select: { id: true, email: true },
     });
+
+    const user = existingUser
+      ? await prisma.user.update({
+          where: { id: existingUser.id },
+          data: {
+            name: userDef.name,
+            phone: userDef.phone,
+            designation: userDef.designation,
+          },
+          select: { id: true, email: true },
+        })
+      : await prisma.user.create({
+          data: {
+            name: userDef.name,
+            email: userDef.email,
+            username: userDef.username,
+            passwordHash: await bcrypt.hash(userDef.password, 12),
+            phone: userDef.phone,
+            designation: userDef.designation,
+            roleId,
+            isActive: true,
+            mustChangePassword: false,
+          },
+          select: { id: true, email: true },
+        });
     userMap.set(user.email, user.id);
 
     const desiredProjectIds = userDef.projectCodes
       .map((code) => projectMap.get(code))
       .filter((id): id is string => Boolean(id));
 
-    await prisma.$transaction([
-      prisma.userProjectAccess.deleteMany({ where: { userId: user.id } }),
-      prisma.userProjectAccess.createMany({
+    if (desiredProjectIds.length > 0) {
+      await prisma.userProjectAccess.createMany({
         data: desiredProjectIds.map((projectId) => ({
           userId: user.id,
           projectId,
         })),
         skipDuplicates: true,
-      }),
-    ]);
+      });
+    }
   }
 
   // 6. Ensure initial seed audit entry exists (idempotent)

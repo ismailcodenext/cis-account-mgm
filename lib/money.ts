@@ -27,7 +27,19 @@ export function sumMoney(values: MoneyInput[]): Decimal {
 }
 
 /**
- * Computes CIS Mother Dashboard final variance using exact accounting formula:
+ * Pure-string Indian / Bangladeshi lakh & crore integer grouping.
+ * Avoids IEEE-754 float conversion for exact Decimal(15, 2) formatting.
+ */
+function groupBangladeshiDigits(integerDigits: string): string {
+  if (integerDigits.length <= 3) return integerDigits;
+  const lastThree = integerDigits.slice(-3);
+  const leading = integerDigits.slice(0, -3);
+  const groupedLeading = leading.replace(/\B(?=(\d{2})+(?!\d))/g, ",");
+  return `${groupedLeading},${lastThree}`;
+}
+
+/**
+ * Computes CIS consolidated final variance using exact accounting formula:
  * General Variance = Total Income - (Total Expenditure + General Administrative Expenses)
  */
 export function computeGeneralVariance(params: {
@@ -61,8 +73,8 @@ export function computeGeneralVariance(params: {
 }
 
 /**
- * Formats a numeric value in Bangladeshi Taka (৳) using Indian/Bangladeshi
- * lakh & crore grouping (e.g., ৳ 1,24,50,000.00).
+ * Formats a monetary value in Bangladeshi Taka (৳) using exact pure-string
+ * lakh & crore grouping (e.g., ৳1,24,50,000.00) without floating-point loss.
  */
 export function formatBDT(
   value: MoneyInput,
@@ -77,12 +89,13 @@ export function formatBDT(
 
   const dec = toDecimal(value);
   const isNegative = dec.isNegative();
-  const absNum = dec.abs().toNumber();
-
-  const formatted = new Intl.NumberFormat("en-IN", {
-    minimumFractionDigits: showDecimals ? 2 : 0,
-    maximumFractionDigits: showDecimals ? 2 : 0,
-  }).format(absNum);
+  const fixedStr = dec.abs().toFixed(showDecimals ? 2 : 0);
+  const [intPart, decPart] = fixedStr.split(".");
+  const groupedInt = groupBangladeshiDigits(intPart ?? "0");
+  const formatted =
+    showDecimals && decPart !== undefined
+      ? `${groupedInt}.${decPart}`
+      : groupedInt;
 
   const sign = isNegative ? "-" : showSign && dec.greaterThan(0) ? "+" : "";
   const symbol = showSymbol ? "৳" : "";

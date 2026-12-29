@@ -8,6 +8,96 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ============================================================================
+// Phase 2 Accounting & Payroll Enums (Finalized Upfront for TiDB / MySQL)
+// ============================================================================
+
+enum AccountCategory {
+  ASSET
+  LIABILITY
+  INCOME
+  EXPENSE
+  EQUITY
+}
+
+enum AccountSubType {
+  CASH
+  BANK
+  MFS
+  CASH_IN_TRANSIT
+  ADVANCE_RECEIVABLE
+  BANK_LOAN
+  GRANT_INCOME
+  GENERAL_INCOME
+  PROJECT_EXPENSE
+  ADMIN_EXPENSE
+  PAYROLL_EXPENSE
+  EQUITY_RESERVE
+  OTHER
+}
+
+enum EntrySide {
+  DEBIT
+  CREDIT
+}
+
+enum PaymentChannel {
+  CASH
+  BANK
+  MFS
+  NON_CASH
+}
+
+enum VoucherMode {
+  RV
+  PV
+  CV
+  JV
+}
+
+enum VoucherStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  VOID
+}
+
+enum ChequeStatus {
+  ISSUED
+  PENDING_ENCASHMENT
+  CLEARED
+  DISHONORED
+  CANCELLED
+}
+
+enum AdvanceStatus {
+  PENDING
+  PARTIAL
+  SETTLED
+}
+
+enum LoanStatus {
+  ACTIVE
+  PAID
+}
+
+enum PayrollStatus {
+  DRAFT
+  APPROVED
+  PAID
+}
+
+enum PfTransactionType {
+  CONTRIBUTION
+  WITHDRAWAL
+  ADJUSTMENT
+}
+
+// ============================================================================
+// Core Identity, RBAC, Workspace & Governance Models
+// ============================================================================
+
 model User {
   id                  String              @id @default(cuid())
   name                String
@@ -27,7 +117,14 @@ model User {
   projectAccesses     UserProjectAccess[]
   auditLogs           AuditLog[]
   notifications       Notification[]
-  createdAt           DateTime            @default(now())
+  createdVouchers     Voucher[]           @relation("VoucherCreatedBy")
+  approvedVouchers    Voucher[]           @relation("VoucherApprovedBy")
+  createdAdvances     AdvanceRecord[]     @relation("AdvanceCreatedBy")
+  createdLoans        LoanRecord[]        @relation("LoanCreatedBy")
+  createdPayrollRuns  PayrollRun[]               @relation("PayrollRunCreatedBy")
+  approvedPayrollRuns PayrollRun[]               @relation("PayrollRunApprovedBy")
+  pfTransactions      ProvidentFundTransaction[] @relation("PfTransactionCreatedBy")
+  createdAt           DateTime                   @default(now())
   updatedAt           DateTime            @updatedAt
 
   @@index([roleId])
@@ -53,7 +150,7 @@ model Role {
   id                   String           @id @default(cuid())
   name                 String           @unique
   slug                 String           @unique
-  description          String?
+  description          String?          @db.VarChar(500)
   isSystem             Boolean          @default(false)
   hasAllProjectsAccess Boolean          @default(false)
   users                User[]
@@ -88,18 +185,30 @@ model RolePermission {
 }
 
 model Project {
-  id           String              @id @default(cuid())
-  code         String              @unique
-  slug         String              @unique
-  name         String
-  description  String?
-  isGeneral    Boolean             @default(false)
-  isActive     Boolean             @default(true)
-  centers       Center[]
-  userAccesses  UserProjectAccess[]
-  notifications Notification[]
-  createdAt     DateTime            @default(now())
-  updatedAt    DateTime            @updatedAt
+  id               String              @id @default(cuid())
+  code             String              @unique
+  slug             String              @unique
+  name             String
+  description      String?             @db.VarChar(500)
+  donorName        String?             @db.VarChar(160)
+  centersCount     Int                 @default(0)
+  isGeneral        Boolean             @default(false)
+  isActive         Boolean             @default(true)
+  centers          Center[]
+  userAccesses     UserProjectAccess[]
+  auditLogs        AuditLog[]
+  notifications    Notification[]
+  accountHeads     AccountHead[]
+  treasuryAccounts TreasuryAccount[]
+  vouchers         Voucher[]
+  chequeRecords    ChequeRecord[]
+  advanceRecords   AdvanceRecord[]
+  loanRecords      LoanRecord[]
+  staffMembers     StaffMember[]
+  payrollRuns      PayrollRun[]
+  pfTransactions   ProvidentFundTransaction[]
+  createdAt        DateTime                   @default(now())
+  updatedAt        DateTime            @updatedAt
 
   @@map("projects")
 }
@@ -107,7 +216,7 @@ model Project {
 model Center {
   id        String   @id @default(cuid())
   projectId String
-  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Restrict)
   code      String
   name      String
   location  String?
@@ -137,6 +246,7 @@ model AuditLog {
   userId     String?
   user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
   projectId  String?
+  project    Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
   action     String
   entityType String
   entityId   String?
@@ -147,6 +257,7 @@ model AuditLog {
 
   @@index([createdAt])
   @@index([userId, createdAt])
+  @@index([projectId, createdAt])
   @@index([entityType, entityId])
   @@index([action])
   @@map("audit_logs")
@@ -172,4 +283,325 @@ model Notification {
   @@index([userId, createdAt])
   @@index([projectId, createdAt])
   @@map("notifications")
+}
+
+// ============================================================================
+// Phase 2 Fund Accounting, Treasury, Cheque, Advance, Loan & Payroll Models
+// (All financial tables enforce non-null projectId bound to GENERAL or Project)
+// ============================================================================
+
+model AccountHead {
+  id               String            @id @default(cuid())
+  projectId        String
+  project          Project           @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  code             String            @db.VarChar(40)
+  name             String            @db.VarChar(160)
+  category         AccountCategory
+  subType          AccountSubType    @default(OTHER)
+  openingBalance   Decimal           @default(0) @db.Decimal(15, 2)
+  openingType      EntrySide         @default(DEBIT)
+  isSystem         Boolean           @default(false)
+  isActive         Boolean           @default(true)
+  treasuryAccounts TreasuryAccount[]
+  voucherLines     VoucherLine[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@unique([projectId, code])
+  @@index([projectId, category, isActive])
+  @@map("account_heads")
+}
+
+model TreasuryAccount {
+  id              String         @id @default(cuid())
+  projectId       String
+  project         Project        @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  accountHeadId   String
+  accountHead     AccountHead    @relation(fields: [accountHeadId], references: [id], onDelete: Restrict)
+  code            String         @db.VarChar(40)
+  name            String         @db.VarChar(140)
+  channel         PaymentChannel
+  institution     String?        @db.VarChar(120)
+  accountNumber   String?        @db.VarChar(64)
+  branchName      String?        @db.VarChar(120)
+  openingBalance  Decimal        @default(0) @db.Decimal(15, 2)
+  isActive        Boolean        @default(true)
+  primaryVouchers Voucher[]      @relation("VoucherPrimaryTreasury")
+  counterVouchers Voucher[]      @relation("VoucherCounterTreasury")
+  chequeRecords   ChequeRecord[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@unique([projectId, code])
+  @@index([projectId, channel, isActive])
+  @@index([accountHeadId])
+  @@map("treasury_accounts")
+}
+
+model Voucher {
+  id                       String              @id @default(cuid())
+  voucherNo                String              @unique @db.VarChar(48)
+  projectId                String
+  project                  Project             @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  voucherDate              DateTime
+  mode                     VoucherMode
+  channel                  PaymentChannel
+  treasuryAccountId        String?
+  treasuryAccount          TreasuryAccount?    @relation("VoucherPrimaryTreasury", fields: [treasuryAccountId], references: [id], onDelete: Restrict)
+  counterTreasuryAccountId String?
+  counterTreasuryAccount   TreasuryAccount?    @relation("VoucherCounterTreasury", fields: [counterTreasuryAccountId], references: [id], onDelete: Restrict)
+  totalAmount              Decimal             @db.Decimal(15, 2)
+  payeeOrSource            String?             @db.VarChar(160)
+  narration                String              @db.VarChar(500)
+  mfsProvider              String?             @db.VarChar(32)
+  mfsTrxId                 String?             @db.VarChar(64)
+  status                   VoucherStatus       @default(DRAFT)
+  createdById              String
+  createdBy                User                @relation("VoucherCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  approvedById             String?
+  approvedBy               User?               @relation("VoucherApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt               DateTime?
+  rejectedReason           String?             @db.VarChar(300)
+  lines                    VoucherLine[]
+  chequeRecord             ChequeRecord?
+  advanceDisbursements     AdvanceRecord[]     @relation("AdvanceDisbursementVoucher")
+  advanceAdjustments       AdvanceAdjustment[] @relation("AdvanceAdjustmentVoucher")
+  loanReceipts             LoanRecord[]        @relation("LoanReceiptVoucher")
+  loanRepayments           LoanRepayment[]            @relation("LoanRepaymentVoucher")
+  payrollRuns              PayrollRun[]               @relation("PayrollRunVoucher")
+  pfTransactions           ProvidentFundTransaction[] @relation("PfTransactionVoucher")
+  createdAt                DateTime                   @default(now())
+  updatedAt                DateTime            @updatedAt
+
+  @@index([projectId, status, voucherDate])
+  @@index([mode, status])
+  @@index([treasuryAccountId])
+  @@index([counterTreasuryAccountId])
+  @@index([createdById])
+  @@index([approvedById])
+  @@map("vouchers")
+}
+
+model VoucherLine {
+  id            String      @id @default(cuid())
+  voucherId     String
+  voucher       Voucher     @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+  accountHeadId String
+  accountHead   AccountHead @relation(fields: [accountHeadId], references: [id], onDelete: Restrict)
+  debit         Decimal     @default(0) @db.Decimal(15, 2)
+  credit        Decimal     @default(0) @db.Decimal(15, 2)
+  lineMemo      String?     @db.VarChar(255)
+
+  @@index([voucherId])
+  @@index([accountHeadId])
+  @@map("voucher_lines")
+}
+
+model ChequeRecord {
+  id                String          @id @default(cuid())
+  voucherId         String          @unique
+  voucher           Voucher         @relation(fields: [voucherId], references: [id], onDelete: Restrict)
+  projectId         String
+  project           Project         @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  treasuryAccountId String
+  treasuryAccount   TreasuryAccount @relation(fields: [treasuryAccountId], references: [id], onDelete: Restrict)
+  chequeNo          String          @db.VarChar(64)
+  chequeDate        DateTime
+  payeeName         String          @db.VarChar(160)
+  bankName          String          @db.VarChar(120)
+  amount            Decimal         @db.Decimal(15, 2)
+  status            ChequeStatus    @default(ISSUED)
+  clearedAt         DateTime?
+  remarks           String?         @db.VarChar(255)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([projectId, status, chequeDate])
+  @@index([treasuryAccountId])
+  @@index([chequeNo])
+  @@map("cheque_records")
+}
+
+model AdvanceRecord {
+  id                    String              @id @default(cuid())
+  projectId             String
+  project               Project             @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  advanceDate           DateTime
+  accountTitle          String              @db.VarChar(160)
+  purpose               String              @db.VarChar(300)
+  amount                Decimal             @db.Decimal(15, 2)
+  adjustedAmount        Decimal             @default(0) @db.Decimal(15, 2)
+  status                AdvanceStatus       @default(PENDING)
+  disbursementVoucherId String?
+  disbursementVoucher   Voucher?            @relation("AdvanceDisbursementVoucher", fields: [disbursementVoucherId], references: [id], onDelete: SetNull)
+  createdById           String
+  createdBy             User                @relation("AdvanceCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  adjustments           AdvanceAdjustment[]
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  @@index([projectId, status, advanceDate])
+  @@index([disbursementVoucherId])
+  @@index([createdById])
+  @@map("advance_records")
+}
+
+model AdvanceAdjustment {
+  id             String        @id @default(cuid())
+  advanceId      String
+  advance        AdvanceRecord @relation(fields: [advanceId], references: [id], onDelete: Cascade)
+  adjustmentDate DateTime
+  amount         Decimal       @db.Decimal(15, 2)
+  voucherId      String?
+  voucher        Voucher?      @relation("AdvanceAdjustmentVoucher", fields: [voucherId], references: [id], onDelete: SetNull)
+  remarks        String?       @db.VarChar(255)
+  createdAt      DateTime      @default(now())
+
+  @@index([advanceId])
+  @@index([voucherId])
+  @@map("advance_adjustments")
+}
+
+model LoanRecord {
+  id                 String          @id @default(cuid())
+  projectId          String
+  project            Project         @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  loanDate           DateTime
+  lenderTitle        String          @db.VarChar(160)
+  loanAccountNo      String?         @db.VarChar(64)
+  principalAmount    Decimal         @db.Decimal(15, 2)
+  interestAmount     Decimal         @default(0) @db.Decimal(15, 2)
+  interestRate       Decimal?        @db.Decimal(5, 2)
+  monthlyInstallment Decimal         @default(0) @db.Decimal(15, 2)
+  totalPaid          Decimal         @default(0) @db.Decimal(15, 2)
+  status             LoanStatus      @default(ACTIVE)
+  receiptVoucherId   String?
+  receiptVoucher     Voucher?        @relation("LoanReceiptVoucher", fields: [receiptVoucherId], references: [id], onDelete: SetNull)
+  createdById        String
+  createdBy          User            @relation("LoanCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  repayments         LoanRepayment[]
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  @@index([projectId, status, loanDate])
+  @@index([receiptVoucherId])
+  @@index([createdById])
+  @@map("loan_records")
+}
+
+model LoanRepayment {
+  id            String     @id @default(cuid())
+  loanId        String
+  loan          LoanRecord @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  repaymentDate DateTime
+  principalPaid Decimal    @db.Decimal(15, 2)
+  interestPaid  Decimal    @default(0) @db.Decimal(15, 2)
+  totalPaid     Decimal    @db.Decimal(15, 2)
+  voucherId     String?
+  voucher       Voucher?   @relation("LoanRepaymentVoucher", fields: [voucherId], references: [id], onDelete: SetNull)
+  remarks       String?    @db.VarChar(255)
+  createdAt     DateTime   @default(now())
+
+  @@index([loanId])
+  @@index([voucherId])
+  @@map("loan_repayments")
+}
+
+model StaffMember {
+  id               String         @id @default(cuid())
+  projectId        String
+  project          Project        @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  employeeCode     String         @unique @db.VarChar(32)
+  fullName         String         @db.VarChar(140)
+  designation      String         @db.VarChar(120)
+  phone            String?        @db.VarChar(32)
+  basicSalary      Decimal                    @db.Decimal(15, 2)
+  allowances       Decimal                    @default(0) @db.Decimal(15, 2)
+  defaultDeduction Decimal                    @default(0) @db.Decimal(15, 2)
+  pfEnabled        Boolean                    @default(false)
+  pfRate           Decimal                    @default(0) @db.Decimal(5, 2)
+  paymentChannel   PaymentChannel             @default(BANK)
+  bankOrMfsAccount String?                    @db.VarChar(80)
+  joiningDate      DateTime
+  isActive         Boolean                    @default(true)
+  payrollItems     PayrollItem[]
+  pfTransactions   ProvidentFundTransaction[]
+  createdAt        DateTime                   @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([projectId, isActive])
+  @@map("staff_members")
+}
+
+model PayrollRun {
+  id              String        @id @default(cuid())
+  projectId       String
+  project         Project       @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  payrollMonth    String                     @db.VarChar(7)
+  totalGross      Decimal                    @db.Decimal(15, 2)
+  totalDeductions Decimal                    @db.Decimal(15, 2)
+  totalPf         Decimal                    @default(0) @db.Decimal(15, 2)
+  totalNet        Decimal                    @db.Decimal(15, 2)
+  status          PayrollStatus              @default(DRAFT)
+  voucherId       String?
+  voucher         Voucher?                   @relation("PayrollRunVoucher", fields: [voucherId], references: [id], onDelete: SetNull)
+  createdById     String
+  createdBy       User                       @relation("PayrollRunCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  approvedById    String?
+  approvedBy      User?                      @relation("PayrollRunApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  items           PayrollItem[]
+  pfTransactions  ProvidentFundTransaction[]
+  createdAt       DateTime                   @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@unique([projectId, payrollMonth])
+  @@index([projectId, status])
+  @@index([voucherId])
+  @@index([createdById])
+  @@index([approvedById])
+  @@map("payroll_runs")
+}
+
+model PayrollItem {
+  id           String      @id @default(cuid())
+  payrollRunId String
+  payrollRun   PayrollRun  @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
+  staffId      String
+  staff        StaffMember @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  basicSalary  Decimal     @db.Decimal(15, 2)
+  allowances   Decimal     @db.Decimal(15, 2)
+  deductions   Decimal     @db.Decimal(15, 2)
+  pfDeduction  Decimal     @default(0) @db.Decimal(15, 2)
+  netPayable   Decimal     @db.Decimal(15, 2)
+  paymentRef   String?     @db.VarChar(80)
+
+  @@index([payrollRunId])
+  @@index([staffId])
+  @@map("payroll_items")
+}
+
+model ProvidentFundTransaction {
+  id           String            @id @default(cuid())
+  projectId    String
+  project      Project           @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  staffId      String
+  staff        StaffMember       @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  payrollRunId String?
+  payrollRun   PayrollRun?       @relation(fields: [payrollRunId], references: [id], onDelete: SetNull)
+  voucherId    String?
+  voucher      Voucher?          @relation("PfTransactionVoucher", fields: [voucherId], references: [id], onDelete: SetNull)
+  txDate       DateTime
+  type         PfTransactionType
+  amount       Decimal           @db.Decimal(15, 2)
+  remarks      String?           @db.VarChar(255)
+  createdById  String
+  createdBy    User              @relation("PfTransactionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt    DateTime          @default(now())
+
+  @@index([projectId, txDate])
+  @@index([staffId, txDate])
+  @@index([payrollRunId])
+  @@index([voucherId])
+  @@index([createdById])
+  @@map("pf_transactions")
 }

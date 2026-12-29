@@ -1,34 +1,66 @@
 import type { Metadata } from "next";
-import { requireProjectAccess } from "@/lib/rbac";
 import {
-  GENERAL_ADMIN_EXPENSES,
-  LIQUIDITY_CHANNELS,
-  PENDING_CHEQUE_ALERTS,
-  PROJECT_LIST,
-  getGeneralConsolidatedMetrics,
-} from "@/lib/dummy-data";
+  hasAnyPermission,
+  hasPermission,
+  requirePermission,
+  requireProjectAccess,
+} from "@/lib/rbac";
+import { getGeneralLiveDashboardData } from "@/lib/accounting-reports";
 import { GeneralDashboardClient } from "@/components/dashboard/GeneralDashboardClient";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "GENERAL Consolidated Dashboard",
+  title: "CIS Central Dashboard",
 };
 
 export default async function GeneralDashboardPage() {
   const { auth } = await requireProjectAccess("general");
-  const metrics = getGeneralConsolidatedMetrics();
+  await requirePermission("dashboard.view");
+
+  const liveData = await getGeneralLiveDashboardData(auth.allowedWorkspaces);
+
+  const liquidityChannelCounts = {
+    cash: liveData.liquidityChannels.filter((c) => c.group === "Cash in Hand")
+      .length,
+    bank: liveData.liquidityChannels.filter((c) => c.group === "Bank Accounts")
+      .length,
+    mfs: liveData.liquidityChannels.filter(
+      (c) => c.group === "Mobile Wallets (MFS)"
+    ).length,
+  };
+
+  // Sanitize cheque scope labels so zero individual project names/codes leak onto /general
+  const sanitizedPendingCheques = liveData.pendingCheques.map((chq) => ({
+    ...chq,
+    projectSlug: chq.projectSlug === "general" ? "general" : "project",
+    projectCode: chq.projectSlug === "general" ? "CIS Central" : "Project",
+  }));
 
   return (
     <GeneralDashboardClient
-      metrics={metrics}
-      projects={PROJECT_LIST}
-      recentAdminExpenses={GENERAL_ADMIN_EXPENSES}
-      liquidityChannels={LIQUIDITY_CHANNELS}
-      pendingCheques={PENDING_CHEQUE_ALERTS}
-      allowedProjectSlugs={auth.allowedWorkspaces
-        .filter((w) => !w.isGeneral)
-        .map((w) => w.slug)}
+      metrics={liveData.metrics}
+      cisCentralSummary={liveData.cisCentralSummary}
+      recentAdminExpenses={liveData.recentAdminExpenses}
+      cisCentralLiquidityChannels={liveData.cisCentralLiquidityChannels}
+      liquidityChannelCounts={liquidityChannelCounts}
+      pendingCheques={sanitizedPendingCheques}
+      canOpenProjects={auth.allowedWorkspaces.some((w) => !w.isGeneral)}
+      canViewPayroll={hasAnyPermission(auth, [
+        "staff_payroll.view",
+        "payroll.manage",
+      ])}
+      canViewVouchers={hasAnyPermission(auth, [
+        "voucher.view",
+        "accounts.voucher.create",
+        "accounts.voucher.approve",
+      ])}
+      canViewCashbook={hasPermission(auth, "cashbook.view")}
+      canViewAdvance={hasAnyPermission(auth, [
+        "advance.view",
+        "accounts.advance.manage",
+      ])}
+      canViewLoan={hasAnyPermission(auth, ["loan.view", "accounts.loan.manage"])}
     />
   );
 }

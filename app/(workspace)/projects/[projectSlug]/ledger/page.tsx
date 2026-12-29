@@ -1,23 +1,37 @@
 import { requirePermission, requireProjectAccess } from "@/lib/rbac";
-import { getProjectLedgerRows } from "@/lib/dummy-data";
-import { LedgerModuleView } from "@/components/dashboard/ProjectModuleViews";
+import { getWorkspaceLedgerData } from "@/lib/accounting-reports";
+import { LedgerWorkspaceClient } from "@/components/accounting/LedgerWorkspaceClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function ProjectLedgerPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ projectSlug: string }>;
+  searchParams: Promise<{ head?: string; from?: string; to?: string }>;
 }) {
-  const { projectSlug } = await params;
+  const [{ projectSlug }, sp] = await Promise.all([params, searchParams]);
   const { workspace } = await requireProjectAccess(projectSlug);
   await requirePermission("ledger.view");
 
+  const { heads, report } = await getWorkspaceLedgerData(
+    workspace.id,
+    sp.head,
+    sp.from,
+    sp.to
+  );
+
   return (
-    <LedgerModuleView
-      projectName={workspace.name}
-      projectCode={workspace.code}
-      rows={getProjectLedgerRows(workspace.slug)}
+    <LedgerWorkspaceClient
+      workspace={{
+        code: workspace.code,
+        name: workspace.name,
+        isGeneral: false,
+        basePath: `/projects/${workspace.slug}`,
+      }}
+      heads={heads}
+      report={report}
     />
   );
 }

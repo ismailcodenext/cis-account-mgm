@@ -326,7 +326,8 @@ export function RoleManagementClient({
                         All Workspaces Access
                       </Label>
                       <p className="text-[11px] text-slate-500">
-                        Automatically grants GENERAL, NPF, DANISH TV &amp; DFAT.
+                        Automatically grants access to GENERAL and all active
+                        projects.
                       </p>
                     </div>
                     <Switch

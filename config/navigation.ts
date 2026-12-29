@@ -1,5 +1,6 @@
-import { hasAdminPermission } from "@/config/permissions";
 import type { WorkspaceSummary } from "@/types";
+
+export const LAST_WORKSPACE_COOKIE_NAME = "cis_last_workspace";
 
 export type NavIconName =
   | "LayoutDashboard"
@@ -12,6 +13,7 @@ export type NavIconName =
   | "FileCheck2"
   | "Wallet"
   | "HandCoins"
+  | "PiggyBank"
   | "Users"
   | "ShieldCheck"
   | "ScrollText"
@@ -20,7 +22,8 @@ export type NavIconName =
   | "Layers"
   | "Building2"
   | "Briefcase"
-  | "User";
+  | "User"
+  | "ListTree";
 
 export interface NavChildItem {
   id: string;
@@ -28,10 +31,11 @@ export interface NavChildItem {
   href: string;
   icon: NavIconName;
   permission?: string;
+  permissionsAny?: string[];
   badge?: string;
-  /** Marks the currently active workspace inside a Projects/Workspaces group */
+  /** Marks the currently active workspace inside a Projects group */
   isCurrentWorkspace?: boolean;
-  /** True for hash links or workspace switch links that should not auto-drill on route load */
+  /** True for workspace switch links that should not auto-drill on route load */
   skipAutoDrill?: boolean;
 }
 
@@ -42,6 +46,7 @@ export interface NavNode {
   href?: string;
   badge?: string;
   permission?: string;
+  permissionsAny?: string[];
   children?: NavChildItem[];
 }
 
@@ -49,15 +54,41 @@ export interface NavigationTreeResult {
   items: NavNode[];
   workspaceSubtitle: string;
   workspaceBadge: string;
+  effectiveWorkspaceSlug: string | null;
 }
 
 function formatWorkspaceLabel(workspace: WorkspaceSummary): string {
-  if (workspace.isGeneral) return "GENERAL";
-  return workspace.code.replace(/_/g, " ");
+  if (workspace.isGeneral) return "CIS Central";
+  return workspace.name || workspace.code.replace(/_/g, " ");
 }
 
-function buildAdminChildren(permSet: Set<string>): NavChildItem[] {
+function hasRequiredPerm(
+  item: { permission?: string; permissionsAny?: string[] },
+  permSet: Set<string>
+): boolean {
+  if (item.permissionsAny && item.permissionsAny.length > 0) {
+    return item.permissionsAny.some((key) => permSet.has(key));
+  }
+  if (item.permission) {
+    return permSet.has(item.permission);
+  }
+  return true;
+}
+
+/**
+ * Returns RBAC-gated Administration links pinned in the sidebar footer dock
+ * across all workspaces (Expanded upward popover & Collapsed right-side flyout).
+ */
+export function buildAdminNavigation(permissions: string[]): NavChildItem[] {
+  const permSet = new Set(permissions);
   const candidates: NavChildItem[] = [
+    {
+      id: "admin-projects",
+      label: "Projects",
+      href: "/admin/projects",
+      icon: "FolderKanban",
+      permission: "admin.projects.manage",
+    },
     {
       id: "admin-users",
       label: "User Management",
@@ -80,42 +111,48 @@ function buildAdminChildren(permSet: Set<string>): NavChildItem[] {
       permission: "admin.audit.view",
     },
   ];
-  return candidates.filter(
-    (item) => !item.permission || permSet.has(item.permission)
-  );
+  return candidates.filter((item) => hasRequiredPerm(item, permSet));
 }
 
-function buildWorkspaceChildren(
+function buildProjectSwitchChildren(
   workspaces: WorkspaceSummary[],
-  activeSlug: string | null,
-  onlyProjects = false
+  activeSlug: string | null
 ): NavChildItem[] {
-  return workspaces
-    .filter((w) => (onlyProjects ? !w.isGeneral : true))
-    .map((w) => {
-      const href = w.isGeneral ? "/general" : `/projects/${w.slug}`;
+  const projectWorkspaces = workspaces.filter((w) => !w.isGeneral);
+  if (projectWorkspaces.length === 0) return [];
+
+  return [
+    {
+      id: "ws-all-projects",
+      label: "All Projects Overview",
+      href: "/projects",
+      icon: "Layers",
+      skipAutoDrill: true,
+    },
+    ...projectWorkspaces.map((w) => {
       const isCurrent = activeSlug !== null && w.slug === activeSlug;
       return {
         id: `ws-${w.slug}`,
         label: formatWorkspaceLabel(w),
-        href,
-        icon: w.isGeneral ? "Building2" : "Briefcase",
+        href: `/projects/${w.slug}`,
+        icon: "Briefcase" as NavIconName,
         badge: isCurrent ? "Active" : undefined,
         isCurrentWorkspace: isCurrent,
         skipAutoDrill: true,
       };
-    });
+    }),
+  ];
 }
 
 function filterNavNodes(nodes: NavNode[], permSet: Set<string>): NavNode[] {
   const filtered: NavNode[] = [];
   for (const node of nodes) {
-    if (node.permission && !permSet.has(node.permission)) {
+    if (!hasRequiredPerm(node, permSet)) {
       continue;
     }
     if (node.children) {
-      const allowedChildren = node.children.filter(
-        (child) => !child.permission || permSet.has(child.permission)
+      const allowedChildren = node.children.filter((child) =>
+        hasRequiredPerm(child, permSet)
       );
       if (allowedChildren.length === 0) {
         continue;
@@ -129,27 +166,56 @@ function filterNavNodes(nodes: NavNode[], permSet: Set<string>): NavNode[] {
 }
 
 /**
- * Builds the 3-state hierarchical sidebar navigation tree strictly honoring
- * the authenticated user's RBAC permissions and authorized project workspaces.
+ * Resolves the effective workspace for sidebar rendering:
+ * - On /general/* -> GENERAL
+ * - On /projects/[slug]/* -> that project
+ * - On /admin/* or /profile -> last active authorized workspace (zero outer menu)
+ */
+export function resolveEffectiveWorkspace(
+  pathname: string,
+  workspaces: WorkspaceSummary[],
+  lastWorkspaceSlug?: string | null
+): WorkspaceSummary | null {
+  if (pathname.startsWith("/general")) {
+    const general = workspaces.find((w) => w.isGeneral);
+    if (general) return general;
+  }
+
+  if (pathname.startsWith("/projects/")) {
+    const slug = pathname.split("/")[2];
+    const matched = workspaces.find((w) => w.slug === slug);
+    if (matched) return matched;
+  }
+
+  if (lastWorkspaceSlug) {
+    const remembered = workspaces.find((w) => w.slug === lastWorkspaceSlug);
+    if (remembered) return remembered;
+  }
+
+  return workspaces.find((w) => w.isGeneral) ?? workspaces[0] ?? null;
+}
+
+/**
+ * Builds the strictly flat 1-click sidebar navigation tree for the active workspace,
+ * preserving the user's real workspace menu even when visiting /admin/* or /profile.
+ * Administration lives exclusively in the pinned bottom footer dock.
  */
 export function buildSidebarNavigation(
   pathname: string,
   workspaces: WorkspaceSummary[],
-  permissions: string[]
+  permissions: string[],
+  lastWorkspaceSlug?: string | null
 ): NavigationTreeResult {
   const permSet = new Set(permissions);
-  const canAccessAdmin = hasAdminPermission(permissions);
-  const adminChildren = canAccessAdmin ? buildAdminChildren(permSet) : [];
+  const effectiveWorkspace = resolveEffectiveWorkspace(
+    pathname,
+    workspaces,
+    lastWorkspaceSlug
+  );
 
-  const activeProjectSlug = pathname.startsWith("/projects/")
-    ? pathname.split("/")[2] ?? null
-    : null;
-  const isInGeneral = pathname.startsWith("/general");
-  const isInAdmin = pathname.startsWith("/admin");
-
-  // Context 1: GENERAL Mother Workspace (/general/*)
-  if (isInGeneral) {
-    const projectChildren = buildWorkspaceChildren(workspaces, "general", true);
+  // Context 1: GENERAL Central Workspace (10 direct flat items + dynamic Projects > drill-down)
+  if (effectiveWorkspace?.isGeneral) {
+    const projectChildren = buildProjectSwitchChildren(workspaces, "general");
     const nodes: NavNode[] = [
       {
         id: "general-dashboard",
@@ -159,74 +225,103 @@ export function buildSidebarNavigation(
         permission: "dashboard.view",
       },
       {
-        id: "general-expenses",
-        label: "Admin Expenses",
-        href: "/general/expenses",
-        icon: "Receipt",
-        badge: "ADMIN",
-        permission: "dashboard.view",
+        id: "general-voucher",
+        label: "Voucher",
+        href: "/general/voucher",
+        icon: "FileCheck2",
+        badge: "ENTRY",
+        permissionsAny: [
+          "voucher.view",
+          "accounts.voucher.create",
+          "accounts.voucher.approve",
+        ],
       },
       {
+        id: "general-cashbook",
+        label: "Cashbook",
+        href: "/general/cashbook",
+        icon: "BookOpen",
+        permission: "cashbook.view",
+      },
+      {
+        id: "general-ledger",
+        label: "Ledger",
+        href: "/general/ledger",
+        icon: "FileSpreadsheet",
+        permission: "ledger.view",
+      },
+      {
+        id: "general-trial-balance",
+        label: "Trial Balance",
+        href: "/general/trial-balance",
+        icon: "Scale",
+        permission: "trial_balance.view",
+      },
+      {
+        id: "general-advance",
+        label: "Advance",
+        href: "/general/advance",
+        icon: "Wallet",
+        permissionsAny: ["advance.view", "accounts.advance.manage"],
+      },
+      {
+        id: "general-loan",
+        label: "Loan",
+        href: "/general/loan",
+        icon: "HandCoins",
+        permissionsAny: ["loan.view", "accounts.loan.manage"],
+      },
+      {
+        id: "general-staff-payroll",
+        label: "Staff & Payroll",
+        href: "/general/staff-payroll",
+        icon: "Users",
+        permissionsAny: ["staff_payroll.view", "payroll.manage"],
+      },
+      {
+        id: "general-pf",
+        label: "PF (Provident Fund)",
+        href: "/general/pf",
+        icon: "PiggyBank",
+        permissionsAny: ["staff_payroll.view", "payroll.manage"],
+      },
+      {
+        id: "general-coa",
+        label: "Chart of Accounts",
+        href: "/general/chart-of-accounts",
+        icon: "ListTree",
+        permissionsAny: ["accounts.coa.manage", "ledger.view"],
+      },
+      {
+        id: "general-treasury",
+        label: "Treasury Accounts",
+        href: "/general/treasury",
+        icon: "Landmark",
+        permissionsAny: ["accounts.treasury.manage", "bank_mfs.view"],
+      },
+    ];
+
+    if (projectChildren.length > 0) {
+      nodes.push({
         id: "general-projects",
         label: "Projects",
         icon: "FolderKanban",
         children: projectChildren,
-      },
-      {
-        id: "general-treasury",
-        label: "Treasury & Alerts",
-        icon: "Landmark",
-        permission: "dashboard.view",
-        children: [
-          {
-            id: "general-pending-cheques",
-            label: "Pending Cheques",
-            href: "/general#pending-cheques",
-            icon: "AlertTriangle",
-            permission: "dashboard.view",
-            skipAutoDrill: true,
-          },
-          {
-            id: "general-bank-mfs",
-            label: "Bank & MFS Summary",
-            href: "/general#liquidity-summary",
-            icon: "Landmark",
-            permission: "dashboard.view",
-            skipAutoDrill: true,
-          },
-        ],
-      },
-    ];
-
-    if (adminChildren.length > 0) {
-      nodes.push({
-        id: "administration",
-        label: "Administration",
-        icon: "ShieldCheck",
-        children: adminChildren,
       });
     }
 
     return {
       items: filterNavNodes(nodes, permSet),
-      workspaceSubtitle: "GENERAL Workspace",
-      workspaceBadge: "GENERAL",
+      workspaceSubtitle: "CIS Central",
+      workspaceBadge: "CIS Central",
+      effectiveWorkspaceSlug: effectiveWorkspace.slug,
     };
   }
 
-  // Context 2: Project Workspace (/projects/[projectSlug]/*)
-  if (activeProjectSlug) {
-    const base = `/projects/${activeProjectSlug}`;
-    const activeWorkspace = workspaces.find((w) => w.slug === activeProjectSlug);
-    const projectCode = activeWorkspace
-      ? formatWorkspaceLabel(activeWorkspace)
-      : activeProjectSlug.toUpperCase();
-
-    const workspaceChildren = buildWorkspaceChildren(
-      workspaces,
-      activeProjectSlug,
-      false
-    );
+  // Context 2: Project Workspace (8 direct flat items — NO Advance, NO Loan, NO grouping)
+  if (effectiveWorkspace) {
+    const base = `/projects/${effectiveWorkspace.slug}`;
+    const projectLabel = formatWorkspaceLabel(effectiveWorkspace);
 
     const nodes: NavNode[] = [
       {
@@ -242,118 +337,69 @@ export function buildSidebarNavigation(
         href: `${base}/voucher`,
         icon: "FileCheck2",
         badge: "ENTRY",
-        permission: "voucher.view",
+        permissionsAny: [
+          "voucher.view",
+          "accounts.voucher.create",
+          "accounts.voucher.approve",
+        ],
       },
       {
-        id: "project-books",
-        label: "Books & Reports",
+        id: "project-cashbook",
+        label: "Cashbook",
+        href: `${base}/cashbook`,
         icon: "BookOpen",
-        children: [
-          {
-            id: "project-cashbook",
-            label: "Cashbook",
-            href: `${base}/cashbook`,
-            icon: "BookOpen",
-            permission: "cashbook.view",
-          },
-          {
-            id: "project-ledger",
-            label: "Ledger",
-            href: `${base}/ledger`,
-            icon: "FileSpreadsheet",
-            permission: "ledger.view",
-          },
-          {
-            id: "project-trial-balance",
-            label: "Trial Balance",
-            href: `${base}/trial-balance`,
-            icon: "Scale",
-            permission: "trial_balance.view",
-          },
-        ],
+        permission: "cashbook.view",
       },
       {
-        id: "project-advance-loan",
-        label: "Advance & Loan",
-        icon: "Wallet",
-        children: [
-          {
-            id: "project-advance",
-            label: "Advance",
-            href: `${base}/advance`,
-            icon: "Wallet",
-            permission: "advance.view",
-          },
-          {
-            id: "project-loan",
-            label: "Loan",
-            href: `${base}/loan`,
-            icon: "HandCoins",
-            permission: "loan.view",
-          },
-        ],
+        id: "project-ledger",
+        label: "Ledger",
+        href: `${base}/ledger`,
+        icon: "FileSpreadsheet",
+        permission: "ledger.view",
+      },
+      {
+        id: "project-trial-balance",
+        label: "Trial Balance",
+        href: `${base}/trial-balance`,
+        icon: "Scale",
+        permission: "trial_balance.view",
       },
       {
         id: "project-staff-payroll",
         label: "Staff & Payroll",
         href: `${base}/staff-payroll`,
         icon: "Users",
-        permission: "staff_payroll.view",
+        permissionsAny: ["staff_payroll.view", "payroll.manage"],
       },
       {
-        id: "project-workspaces",
-        label: "Workspaces",
-        icon: "Layers",
-        children: workspaceChildren,
+        id: "project-coa",
+        label: "Chart of Accounts",
+        href: `${base}/chart-of-accounts`,
+        icon: "ListTree",
+        permissionsAny: ["accounts.coa.manage", "ledger.view"],
+      },
+      {
+        id: "project-treasury",
+        label: "Treasury Accounts",
+        href: `${base}/treasury`,
+        icon: "Landmark",
+        permissionsAny: ["accounts.treasury.manage", "bank_mfs.view"],
       },
     ];
 
-    if (adminChildren.length > 0) {
-      nodes.push({
-        id: "administration",
-        label: "Administration",
-        icon: "ShieldCheck",
-        children: adminChildren,
-      });
-    }
-
     return {
       items: filterNavNodes(nodes, permSet),
-      workspaceSubtitle: `${projectCode} Project`,
-      workspaceBadge: projectCode,
+      workspaceSubtitle: projectLabel,
+      workspaceBadge: projectLabel,
+      effectiveWorkspaceSlug: effectiveWorkspace.slug,
     };
   }
 
-  // Context 3: Admin Console (/admin/*) or Account Profile (/profile)
-  const workspaceChildren = buildWorkspaceChildren(workspaces, null, false);
-  const nodes: NavNode[] = [
-    {
-      id: "all-workspaces",
-      label: "Workspaces",
-      icon: "Layers",
-      children: workspaceChildren,
-    },
-  ];
-
-  if (adminChildren.length > 0) {
-    nodes.push({
-      id: "administration",
-      label: "Administration",
-      icon: "ShieldCheck",
-      children: adminChildren,
-    });
-  }
-
-  nodes.push({
-    id: "account-profile",
-    label: "Profile & Security",
-    href: "/profile",
-    icon: "User",
-  });
-
+  // Edge fallback only when a user has zero assigned workspaces
   return {
-    items: filterNavNodes(nodes, permSet),
-    workspaceSubtitle: isInAdmin ? "Admin Console" : "Account Security",
-    workspaceBadge: isInAdmin ? "ADMIN CONSOLE" : "ACCOUNT",
+    items: [],
+    workspaceSubtitle: "CIS Accounts",
+    workspaceBadge: "ACCOUNT",
+    effectiveWorkspaceSlug: null,
   };
 }

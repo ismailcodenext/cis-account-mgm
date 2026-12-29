@@ -78,20 +78,15 @@ const formSchema = z.object({
 
 type FormValues = z.infer<typeof formSchema>;
 
-const WORKSPACE_SUBTITLES: Record<string, string> = {
-  GENERAL: "Consolidated Hub",
-  NPF: "Primary Healthcare Program",
-  DANISH_TV: "Media & Health Grant",
-  DFAT: "Maternal & Livelihood Aid",
-};
-
 function getWorkspaceDisplay(ws: WorkspaceSummary): {
   code: string;
   subtitle: string;
 } {
   return {
-    code: ws.code.replace(/_/g, " "),
-    subtitle: WORKSPACE_SUBTITLES[ws.code] ?? ws.name,
+    code: ws.isGeneral ? "GENERAL" : ws.name || ws.code.replace(/_/g, " "),
+    subtitle: ws.isGeneral
+      ? "Consolidated Hub"
+      : ws.donorName || ws.description || ws.code.replace(/_/g, " "),
   };
 }
 

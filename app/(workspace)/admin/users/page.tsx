@@ -70,6 +70,8 @@ export default async function AdminUsersPage() {
         slug: true,
         name: true,
         description: true,
+        donorName: true,
+        centersCount: true,
         isGeneral: true,
         isActive: true,
       },

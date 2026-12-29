@@ -8,10 +8,13 @@ import {
   BookOpen,
   FileSpreadsheet,
   FolderKanban,
+  Landmark,
+  Layers,
   LayoutDashboard,
+  ListTree,
+  PiggyBank,
   Plus,
   Receipt,
-  Scale,
   Shield,
   ShieldCheck,
   UserCheck,
@@ -82,47 +85,107 @@ export function FloatingQuickActions({
     const list: QuickActionItem[] = [];
 
     if (pathname.startsWith("/general")) {
+      if (
+        permSet.has("voucher.view") ||
+        permSet.has("accounts.voucher.create")
+      ) {
+        list.push({
+          id: "general-voucher",
+          label: "Vouchers",
+          href: "/general/voucher",
+          icon: FileSpreadsheet,
+          iconTone: "bg-[#1055D6]",
+        });
+      }
+      if (
+        permSet.has("accounts.treasury.manage") ||
+        permSet.has("bank_mfs.view")
+      ) {
+        list.push({
+          id: "general-treasury",
+          label: "Treasury Accounts",
+          href: "/general/treasury",
+          icon: Landmark,
+          iconTone: "bg-[#0284C7]",
+        });
+      }
+      if (
+        permSet.has("staff_payroll.view") ||
+        permSet.has("payroll.manage")
+      ) {
+        list.push({
+          id: "general-pf",
+          label: "Provident Fund (PF)",
+          href: "/general/pf",
+          icon: PiggyBank,
+          iconTone: "bg-[#4F46E5]",
+        });
+      }
       list.push({
         id: "general-expenses",
         label: "Admin Expenses",
         href: "/general/expenses",
         icon: Receipt,
-        iconTone: "bg-[#1055D6]",
-      });
-      list.push({
-        id: "pending-cheques",
-        label: "Pending Cheques",
-        href: "/general#pending-cheques",
-        icon: AlertTriangle,
-        iconTone: "bg-[#D97706]",
+        iconTone: "bg-[#0284C7]",
       });
       if (firstProject) {
         list.push({
-          id: `open-${firstProject.slug}`,
-          label: `Open ${firstProject.code.replace(/_/g, " ")}`,
-          href: `/projects/${firstProject.slug}`,
+          id: "projects-directory",
+          label: "Projects Directory",
+          href: "/projects",
+          icon: Layers,
+          iconTone: "bg-[#059669]",
+        });
+      } else {
+        list.push({
+          id: "pending-cheques",
+          label: "Pending Cheques",
+          href: "/general#pending-cheques",
+          icon: AlertTriangle,
+          iconTone: "bg-[#D97706]",
+        });
+      }
+      return list.slice(0, 5);
+    }
+
+    if (pathname === "/projects") {
+      if (hasGeneral) {
+        list.push({
+          id: "cis-central",
+          label: "CIS Central",
+          href: "/general",
+          icon: LayoutDashboard,
+          iconTone: "bg-[#1055D6]",
+        });
+      }
+      if (
+        hasGeneral &&
+        (permSet.has("staff_payroll.view") || permSet.has("payroll.manage"))
+      ) {
+        list.push({
+          id: "general-pf",
+          label: "Provident Fund (PF)",
+          href: "/general/pf",
+          icon: PiggyBank,
+          iconTone: "bg-[#4F46E5]",
+        });
+      }
+      if (permSet.has("admin.projects.manage")) {
+        list.push({
+          id: "manage-projects",
+          label: "Manage Projects",
+          href: "/admin/projects",
           icon: FolderKanban,
           iconTone: "bg-[#0284C7]",
         });
       }
-      if (permSet.has("admin.users.view")) {
-        list.push({
-          id: "admin-users",
-          label: "Manage Users",
-          href: "/admin/users",
-          icon: Users,
-          iconTone: "bg-[#4F46E5]",
-        });
-      }
-      if (permSet.has("admin.audit.view")) {
-        list.push({
-          id: "admin-audit",
-          label: "Audit Logs",
-          href: "/admin/audit-logs",
-          icon: ShieldCheck,
-          iconTone: "bg-[#059669]",
-        });
-      }
+      list.push({
+        id: "account-security",
+        label: "Account Security",
+        href: "/profile",
+        icon: UserCheck,
+        iconTone: "bg-[#059669]",
+      });
       return list.slice(0, 5);
     }
 
@@ -133,7 +196,10 @@ export function FloatingQuickActions({
       );
 
       if (activeProject) {
-        if (permSet.has("voucher.view")) {
+        if (
+          permSet.has("voucher.view") ||
+          permSet.has("accounts.voucher.create")
+        ) {
           list.push({
             id: "project-voucher",
             label: "Vouchers",
@@ -151,16 +217,30 @@ export function FloatingQuickActions({
             iconTone: "bg-[#0284C7]",
           });
         }
-        if (permSet.has("trial_balance.view")) {
+        if (
+          permSet.has("accounts.coa.manage") ||
+          permSet.has("ledger.view")
+        ) {
           list.push({
-            id: "project-trial-balance",
-            label: "Trial Balance",
-            href: `/projects/${activeProject.slug}/trial-balance`,
-            icon: Scale,
+            id: "project-coa",
+            label: "Chart of Accounts",
+            href: `/projects/${activeProject.slug}/chart-of-accounts`,
+            icon: ListTree,
             iconTone: "bg-[#4F46E5]",
           });
         }
-        if (permSet.has("staff_payroll.view")) {
+        if (
+          permSet.has("accounts.treasury.manage") ||
+          permSet.has("bank_mfs.view")
+        ) {
+          list.push({
+            id: "project-treasury",
+            label: "Treasury Accounts",
+            href: `/projects/${activeProject.slug}/treasury`,
+            icon: Landmark,
+            iconTone: "bg-[#059669]",
+          });
+        } else if (permSet.has("staff_payroll.view")) {
           list.push({
             id: "project-payroll",
             label: "Staff & Payroll",
@@ -174,7 +254,7 @@ export function FloatingQuickActions({
       if (hasGeneral) {
         list.push({
           id: "general-overview",
-          label: "GENERAL Overview",
+          label: "CIS Central",
           href: "/general",
           icon: LayoutDashboard,
           iconTone: "bg-[#0A2252]",
@@ -190,7 +270,7 @@ export function FloatingQuickActions({
     if (hasGeneral) {
       list.push({
         id: "primary-general",
-        label: "GENERAL Overview",
+        label: "CIS Central",
         href: "/general",
         icon: LayoutDashboard,
         iconTone: "bg-[#1055D6]",
@@ -198,13 +278,22 @@ export function FloatingQuickActions({
     } else if (firstProject) {
       list.push({
         id: `primary-${firstProject.slug}`,
-        label: `${firstProject.code.replace(/_/g, " ")} Workspace`,
+        label: `${firstProject.name} Workspace`,
         href: `/projects/${firstProject.slug}`,
+        icon: FolderKanban,
+        iconTone: "bg-[#1055D6]",
+      });
+    }
+
+    if (permSet.has("admin.projects.manage")) {
+      list.push({
+        id: "manage-projects",
+        label: "Projects",
+        href: "/admin/projects",
         icon: FolderKanban,
         iconTone: "bg-[#0284C7]",
       });
     }
-
     if (permSet.has("admin.users.view")) {
       list.push({
         id: "manage-users",
@@ -220,16 +309,26 @@ export function FloatingQuickActions({
         label: "Roles & Permissions",
         href: "/admin/roles",
         icon: Shield,
-        iconTone: "bg-[#0284C7]",
+        iconTone: "bg-[#D97706]",
       });
     }
-    list.push({
-      id: "account-security",
-      label: "Account Security",
-      href: "/profile",
-      icon: UserCheck,
-      iconTone: "bg-[#059669]",
-    });
+    if (permSet.has("admin.audit.view")) {
+      list.push({
+        id: "manage-audit",
+        label: "Audit Logs",
+        href: "/admin/audit-logs",
+        icon: ShieldCheck,
+        iconTone: "bg-[#059669]",
+      });
+    } else {
+      list.push({
+        id: "account-security",
+        label: "Account Security",
+        href: "/profile",
+        icon: UserCheck,
+        iconTone: "bg-[#059669]",
+      });
+    }
 
     return list.slice(0, 5);
   }, [pathname, permissions, workspaces]);

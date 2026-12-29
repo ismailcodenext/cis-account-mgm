@@ -75,6 +75,24 @@ export const PERMISSION_MODULES: PermissionModuleGroup[] = [
     category: "accounting",
   },
   {
+    module: "accounts_coa",
+    label: "Chart of Accounts",
+    description: "Create and configure workspace account heads and opening balances",
+    category: "accounting",
+  },
+  {
+    module: "accounts_treasury",
+    label: "Treasury Accounts",
+    description: "Manage Cash vaults, Bank accounts, and MFS wallets per workspace",
+    category: "accounting",
+  },
+  {
+    module: "accounts_voucher",
+    label: "Accounting Vouchers",
+    description: "Post and approve double-entry RV, PV, CV, and JV vouchers",
+    category: "accounting",
+  },
+  {
     module: "period",
     label: "Accounting Periods",
     description: "Monthly and fiscal year closing & period lock controls",
@@ -91,6 +109,12 @@ export const PERMISSION_MODULES: PermissionModuleGroup[] = [
     label: "Financial Reports",
     description: "Donor reports, NGOAB packs, and variance exports",
     category: "operations",
+  },
+  {
+    module: "admin_projects",
+    label: "Admin: Projects",
+    description: "Create, edit, and archive donor project workspaces",
+    category: "administration",
   },
   {
     module: "admin_users",
@@ -238,6 +262,12 @@ export const PERMISSIONS: PermissionDefinition[] = [
     action: "export",
     description: "Export advance aging reports",
   },
+  {
+    key: "accounts.advance.manage",
+    module: "advance",
+    action: "manage",
+    description: "Manage GENERAL advances and settlement adjustments",
+  },
 
   // Loan
   {
@@ -269,6 +299,38 @@ export const PERMISSIONS: PermissionDefinition[] = [
     module: "loan",
     action: "export",
     description: "Export loan liability schedules",
+  },
+  {
+    key: "accounts.loan.manage",
+    module: "loan",
+    action: "manage",
+    description: "Manage GENERAL institutional loan liabilities and repayments",
+  },
+
+  // Chart of Accounts, Treasury & Core Accounting
+  {
+    key: "accounts.coa.manage",
+    module: "accounts_coa",
+    action: "manage",
+    description: "Create, edit, and archive Chart of Accounts heads",
+  },
+  {
+    key: "accounts.treasury.manage",
+    module: "accounts_treasury",
+    action: "manage",
+    description: "Create, edit, and toggle Cash, Bank, and MFS treasury accounts",
+  },
+  {
+    key: "accounts.voucher.create",
+    module: "accounts_voucher",
+    action: "create",
+    description: "Create and submit double-entry accounting vouchers",
+  },
+  {
+    key: "accounts.voucher.approve",
+    module: "accounts_voucher",
+    action: "approve",
+    description: "Approve, reject, or void posted accounting vouchers",
   },
 
   // Bank, Cheque & MFS
@@ -360,6 +422,12 @@ export const PERMISSIONS: PermissionDefinition[] = [
     action: "export",
     description: "Export payroll registers and bank advice sheets",
   },
+  {
+    key: "payroll.manage",
+    module: "staff_payroll",
+    action: "manage",
+    description: "Manage staff records, payroll runs, and disbursement postings",
+  },
 
   // Reports
   {
@@ -373,6 +441,14 @@ export const PERMISSIONS: PermissionDefinition[] = [
     module: "reports",
     action: "export",
     description: "Export PDF/Excel donor and audit reports",
+  },
+
+  // Admin: Projects
+  {
+    key: "admin.projects.manage",
+    module: "admin_projects",
+    action: "manage",
+    description: "Create, configure, and archive CIS project workspaces",
   },
 
   // Admin: Users

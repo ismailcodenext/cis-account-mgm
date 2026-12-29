@@ -7,6 +7,7 @@ interface GeneralVarianceCardProps {
   generalAdminExpenses: number;
   combinedOutflow: number;
   generalVariance: number;
+  activeProjectsCount?: number;
 }
 
 const ORBITAL_TICKS = Array.from({ length: 36 }, (_, idx) => {
@@ -30,8 +31,13 @@ export function GeneralVarianceCard({
   generalAdminExpenses,
   combinedOutflow,
   generalVariance,
+  activeProjectsCount = 0,
 }: GeneralVarianceCardProps) {
   const isPositive = generalVariance >= 0;
+  const projectSummaryLabel =
+    activeProjectsCount > 0
+      ? `Across ${activeProjectsCount} Active Project${activeProjectsCount === 1 ? "" : "s"} + CIS Central`
+      : "Across All Active CIS Projects + CIS Central";
 
   // Exact zero-division-safe allocation percentages using Decimal.js
   const hasIncome = totalIncome > 0;
@@ -170,8 +176,8 @@ export function GeneralVarianceCard({
           <p className="mt-1.5 font-heading text-xl sm:text-2xl font-bold tracking-tight text-white font-tabular whitespace-nowrap">
             {formatBDT(totalIncome)}
           </p>
-          <p className="mt-1 text-xs text-sky-100/75">
-            NPF · DANISH TV · DFAT
+          <p className="mt-1 text-xs text-sky-100/75 truncate">
+            {projectSummaryLabel}
           </p>
         </div>
 

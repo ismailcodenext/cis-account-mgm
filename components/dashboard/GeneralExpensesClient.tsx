@@ -17,7 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatBDT, sumMoney } from "@/lib/money";
-import type { GeneralAdminExpenseRow } from "@/lib/dummy-data";
+import type { GeneralAdminExpenseRow } from "@/types";
 
 export function GeneralExpensesClient({
   rows,
@@ -31,6 +31,19 @@ export function GeneralExpensesClient({
     () => Array.from(new Set(rows.map((r) => r.category))),
     [rows]
   );
+
+  const paymentModes = useMemo(() => {
+    const defaults = [
+      "Cash",
+      "Bank",
+      "Bank Cheque",
+      "bKash",
+      "Nagad",
+      "Rocket",
+      "Journal",
+    ];
+    return Array.from(new Set([...defaults, ...rows.map((r) => r.paymentMode)]));
+  }, [rows]);
 
   const filtered = useMemo(
     () =>
@@ -131,7 +144,7 @@ export function GeneralExpensesClient({
           <Button variant="outline" asChild className="rounded-xl">
             <Link href="/general">
               <ArrowLeft className="h-4 w-4" />
-              Back to GENERAL Overview
+              Back to CIS Central
             </Link>
           </Button>
         }
@@ -141,6 +154,7 @@ export function GeneralExpensesClient({
         columns={columns}
         data={filtered}
         searchPlaceholder="Search voucher, category, particulars, or TrxID/Cheque..."
+        emptyMessage="No approved Head Office administrative expenses posted yet."
         renderMobileCard={(item) => (
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-3">
@@ -192,10 +206,11 @@ export function GeneralExpensesClient({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">All Channels</SelectItem>
-                <SelectItem value="Cash">Cash</SelectItem>
-                <SelectItem value="Bank Cheque">Bank Cheque</SelectItem>
-                <SelectItem value="bKash">bKash</SelectItem>
-                <SelectItem value="Nagad">Nagad</SelectItem>
+                {paymentModes.map((mode) => (
+                  <SelectItem key={mode} value={mode}>
+                    {mode}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </>

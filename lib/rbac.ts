@@ -38,6 +38,13 @@ export function hasProjectAccess(
   );
 }
 
+export function hasProjectAccessById(
+  auth: Pick<AuthContext, "user" | "allowedWorkspaces">,
+  projectId: string
+): WorkspaceSummary | null {
+  return auth.allowedWorkspaces.find((w) => w.id === projectId) ?? null;
+}
+
 export function getFirstAllowedWorkspacePath(
   auth: Pick<AuthContext, "allowedWorkspaces" | "permissions">
 ): string {
@@ -139,7 +146,23 @@ export async function requireActionPermission(
 }
 
 /**
- * Server Action guard: enforces project workspace isolation.
+ * Server Action guard: enforces at least one RBAC permission and throws AuthGuardError(403).
+ */
+export async function requireActionAnyPermission(
+  permissionKeys: string[]
+): Promise<AuthContext> {
+  const auth = await requireActionAuth();
+  if (!hasAnyPermission(auth, permissionKeys)) {
+    throw new AuthGuardError(
+      403,
+      `Forbidden: missing required permission (${permissionKeys.join(" or ")}).`
+    );
+  }
+  return auth;
+}
+
+/**
+ * Server Action guard: enforces project workspace isolation by slug.
  */
 export async function requireActionProjectAccess(projectSlug: string): Promise<{
   auth: AuthContext;
@@ -154,4 +177,21 @@ export async function requireActionProjectAccess(projectSlug: string): Promise<{
     );
   }
   return { auth, workspace };
+}
+
+/**
+ * Server Action guard: enforces project workspace isolation by Project ID.
+ */
+export function requireActionProjectAccessById(
+  auth: AuthContext,
+  projectId: string
+): WorkspaceSummary {
+  const workspace = hasProjectAccessById(auth, projectId);
+  if (!workspace) {
+    throw new AuthGuardError(
+      403,
+      "Forbidden: you do not have access to the requested project workspace."
+    );
+  }
+  return workspace;
 }

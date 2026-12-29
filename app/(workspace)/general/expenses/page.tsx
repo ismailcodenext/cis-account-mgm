@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { requireProjectAccess } from "@/lib/rbac";
-import { GENERAL_ADMIN_EXPENSES } from "@/lib/dummy-data";
+import { getGeneralAdminExpenses } from "@/lib/accounting-reports";
 import { GeneralExpensesClient } from "@/components/dashboard/GeneralExpensesClient";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default async function GeneralExpensesPage() {
-  await requireProjectAccess("general");
-  return <GeneralExpensesClient rows={GENERAL_ADMIN_EXPENSES} />;
+  const { workspace } = await requireProjectAccess("general");
+  const rows = await getGeneralAdminExpenses(workspace.id);
+  return <GeneralExpensesClient rows={rows} />;
 }

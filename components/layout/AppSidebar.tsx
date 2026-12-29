@@ -19,6 +19,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   ChevronsUpDown,
   FileCheck2,
   FileSpreadsheet,
@@ -28,9 +29,11 @@ import {
   Landmark,
   Layers,
   LayoutDashboard,
+  ListTree,
   Loader2,
   Lock,
   LogOut,
+  PiggyBank,
   Receipt,
   Scale,
   ScrollText,
@@ -44,7 +47,10 @@ import {
 import { logoutAction } from "@/actions/auth.actions";
 import { CisBrandMark } from "@/components/shared/CisBrandMark";
 import {
+  LAST_WORKSPACE_COOKIE_NAME,
+  buildAdminNavigation,
   buildSidebarNavigation,
+  resolveEffectiveWorkspace,
   type NavChildItem,
   type NavIconName,
   type NavNode,
@@ -53,8 +59,12 @@ import { cn } from "@/lib/utils";
 import type { WorkspaceSummary } from "@/types";
 
 const WORKSPACE_FLYOUT_ID = "__workspace_switcher__";
+const ADMIN_FLYOUT_ID = "__administration_menu__";
 
-const ICON_MAP: Record<NavIconName, React.ComponentType<{ className?: string }>> = {
+const ICON_MAP: Record<
+  NavIconName,
+  React.ComponentType<{ className?: string }>
+> = {
   LayoutDashboard,
   Receipt,
   AlertTriangle,
@@ -65,6 +75,7 @@ const ICON_MAP: Record<NavIconName, React.ComponentType<{ className?: string }>>
   FileCheck2,
   Wallet,
   HandCoins,
+  PiggyBank,
   Users,
   ShieldCheck,
   ScrollText,
@@ -74,6 +85,7 @@ const ICON_MAP: Record<NavIconName, React.ComponentType<{ className?: string }>>
   Building2,
   Briefcase,
   User,
+  ListTree,
 };
 
 interface FlyoutState {
@@ -93,17 +105,35 @@ interface AppSidebarProps {
   workspaces: WorkspaceSummary[];
   permissions: string[];
   roleName: string;
+  initialActiveWorkspaceSlug: string | null;
   isCollapsed: boolean;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
 }
 
 function getWorkspaceShortCode(ws: WorkspaceSummary): string {
-  if (ws.isGeneral || ws.code === "GENERAL") return "GEN";
-  if (ws.code === "NPF") return "NPF";
-  if (ws.code === "DANISH_TV") return "DTV";
-  if (ws.code === "DFAT") return "DFT";
-  return ws.code.replace(/[^A-Z0-9]/gi, "").slice(0, 3).toUpperCase();
+  const upper = ws.code.toUpperCase();
+  if (ws.isGeneral || upper === "GENERAL") return "CIS";
+  if (upper === "NPF") return "NPF";
+  if (upper === "DANISH_TV") return "DTV";
+  if (upper === "DFAT") return "DFT";
+
+  // Match letter + number codes like CAMP_14_ROHINGYA -> C14, CAMP_15_ROHINGYA -> C15
+  const letterNumberMatch = upper.match(/^([A-Z])[A-Z]*[_-]?(\d{1,2})/);
+  if (letterNumberMatch) {
+    return `${letterNumberMatch[1]}${letterNumberMatch[2]}`;
+  }
+
+  // Multi-word tokens -> clean initials (up to 3 chars)
+  const parts = upper.split(/[_\s-]+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return parts
+      .slice(0, 3)
+      .map((part) => part.charAt(0))
+      .join("");
+  }
+
+  return upper.replace(/[^A-Z0-9]/g, "").slice(0, 3) || "PRJ";
 }
 
 function getWorkspaceHref(ws: WorkspaceSummary): string {
@@ -111,7 +141,15 @@ function getWorkspaceHref(ws: WorkspaceSummary): string {
 }
 
 function getWorkspaceLabel(ws: WorkspaceSummary): string {
-  return ws.isGeneral ? "GENERAL" : ws.name;
+  return ws.isGeneral ? "CIS Central" : ws.name;
+}
+
+function persistLastWorkspaceCookie(slug: string) {
+  try {
+    document.cookie = `${LAST_WORKSPACE_COOKIE_NAME}=${encodeURIComponent(slug)}; path=/; max-age=2592000; samesite=lax`;
+  } catch {
+    // Ignore restricted cookie contexts
+  }
 }
 
 function isDirectLinkActive(href: string, pathname: string): boolean {
@@ -129,7 +167,7 @@ function isChildRouteActive(
     return pathname === basePath && currentHash === `#${fragment}`;
   }
   if (child.skipAutoDrill) {
-    return Boolean(child.isCurrentWorkspace);
+    return Boolean(child.isCurrentWorkspace) || pathname === child.href;
   }
   return pathname === child.href || pathname.startsWith(`${child.href}/`);
 }
@@ -139,6 +177,9 @@ function groupContainsActiveChild(
   pathname: string,
   currentHash: string
 ): boolean {
+  if (node.id === "general-projects" && pathname === "/projects") {
+    return true;
+  }
   if (!node.children) return false;
   return node.children.some((child) => {
     if (child.skipAutoDrill && !child.href.includes("#")) {
@@ -164,6 +205,7 @@ function findAutoDrillGroupId(items: NavNode[], pathname: string): string | null
 export function AppSidebar({
   workspaces,
   permissions,
+  initialActiveWorkspaceSlug,
   isCollapsed,
   mobileOpen = false,
   onCloseMobile,
@@ -172,12 +214,48 @@ export function AppSidebar({
   const router = useRouter();
   const [isLoggingOut, startLogoutTransition] = useTransition();
 
-  const { items } = useMemo(
-    () => buildSidebarNavigation(pathname, workspaces, permissions),
-    [pathname, workspaces, permissions]
+  // Hydration-safe last workspace tracking (initialized synchronously from server-validated cookie)
+  const [lastWorkspaceSlug, setLastWorkspaceSlug] = useState<string | null>(
+    initialActiveWorkspaceSlug
   );
 
-  // Authorized workspace context (strictly limited to `workspaces` / auth.allowedWorkspaces)
+  useEffect(() => {
+    if (pathname.startsWith("/general")) {
+      const gen = workspaces.find((w) => w.isGeneral);
+      if (gen) {
+        setLastWorkspaceSlug(gen.slug);
+        persistLastWorkspaceCookie(gen.slug);
+      }
+      return;
+    }
+    if (pathname.startsWith("/projects/")) {
+      const slug = pathname.split("/")[2];
+      const match = workspaces.find((w) => !w.isGeneral && w.slug === slug);
+      if (match) {
+        setLastWorkspaceSlug(match.slug);
+        persistLastWorkspaceCookie(match.slug);
+      }
+    }
+  }, [pathname, workspaces]);
+
+  const { items } = useMemo(
+    () =>
+      buildSidebarNavigation(
+        pathname,
+        workspaces,
+        permissions,
+        lastWorkspaceSlug
+      ),
+    [pathname, workspaces, permissions, lastWorkspaceSlug]
+  );
+
+  const adminItems = useMemo(
+    () => buildAdminNavigation(permissions),
+    [permissions]
+  );
+  const canAccessAdmin = adminItems.length > 0;
+  const isAdminRouteActive = pathname.startsWith("/admin");
+
   const primaryWorkspace = useMemo(
     () => workspaces.find((w) => w.isGeneral) ?? workspaces[0] ?? null,
     [workspaces]
@@ -186,30 +264,23 @@ export function AppSidebar({
     ? getWorkspaceHref(primaryWorkspace)
     : "/";
 
-  const activeWorkspace = useMemo(() => {
-    if (pathname.startsWith("/projects/")) {
-      const slug = pathname.split("/")[2];
-      const match = workspaces.find((w) => w.slug === slug);
-      if (match) return match;
-    }
-    if (pathname.startsWith("/general")) {
-      const gen = workspaces.find((w) => w.isGeneral);
-      if (gen) return gen;
-    }
-    return primaryWorkspace;
-  }, [pathname, workspaces, primaryWorkspace]);
+  const activeWorkspace = useMemo(
+    () => resolveEffectiveWorkspace(pathname, workspaces, lastWorkspaceSlug),
+    [pathname, workspaces, lastWorkspaceSlug]
+  );
 
   const canSwitchWorkspaces = workspaces.length > 1;
 
-  // State 2: Active drill-down group id (auto-initialized when directly on a child route)
+  // State 2: Active drill-down group id (e.g., Projects > in GENERAL)
   const [drillGroupId, setDrillGroupId] = useState<string | null>(() =>
     findAutoDrillGroupId(items, pathname)
   );
   const [currentHash, setCurrentHash] = useState<string>("");
   const [mounted, setMounted] = useState(false);
 
-  // Expanded footer upward workspace switcher state
+  // Expanded footer upward popovers (mutually exclusive)
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [adminMenuOpen, setAdminMenuOpen] = useState(false);
 
   // State 3: Collapsed icon rail floating flyout popover & direct-link tooltip
   const [flyout, setFlyout] = useState<FlyoutState | null>(null);
@@ -218,8 +289,8 @@ export function AppSidebar({
   const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flyoutRef = useRef<HTMLDivElement | null>(null);
   const railRef = useRef<HTMLElement | null>(null);
-  const desktopSwitcherRef = useRef<HTMLDivElement | null>(null);
-  const mobileSwitcherRef = useRef<HTMLDivElement | null>(null);
+  const desktopFooterRef = useRef<HTMLDivElement | null>(null);
+  const mobileFooterRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -235,6 +306,7 @@ export function AppSidebar({
     setFlyout(null);
     setTooltip(null);
     setSwitcherOpen(false);
+    setAdminMenuOpen(false);
     setCurrentHash(
       typeof window !== "undefined" ? window.location.hash || "" : ""
     );
@@ -246,6 +318,7 @@ export function AppSidebar({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setSwitcherOpen(false);
+        setAdminMenuOpen(false);
         onCloseMobile?.();
       }
     };
@@ -253,31 +326,34 @@ export function AppSidebar({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [mobileOpen, onCloseMobile]);
 
-  // Close flyout/tooltip when expanding sidebar; close upward switcher when collapsing
+  // Close flyout/tooltip when expanding sidebar; close upward popovers when collapsing
   useEffect(() => {
     if (!isCollapsed) {
       setFlyout(null);
       setTooltip(null);
     } else {
       setSwitcherOpen(false);
+      setAdminMenuOpen(false);
     }
   }, [isCollapsed]);
 
-  // Close expanded upward workspace switcher on outside click or Escape
+  // Close expanded upward popovers (Workspace Switcher / Administration) on outside click or Escape
   useEffect(() => {
-    if (!switcherOpen) return;
+    if (!switcherOpen && !adminMenuOpen) return;
     const handleMouseDown = (e: MouseEvent) => {
       const target = e.target as Node | null;
       if (!target) return;
-      const inDesktop = desktopSwitcherRef.current?.contains(target) ?? false;
-      const inMobile = mobileSwitcherRef.current?.contains(target) ?? false;
+      const inDesktop = desktopFooterRef.current?.contains(target) ?? false;
+      const inMobile = mobileFooterRef.current?.contains(target) ?? false;
       if (!inDesktop && !inMobile) {
         setSwitcherOpen(false);
+        setAdminMenuOpen(false);
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setSwitcherOpen(false);
+        setAdminMenuOpen(false);
       }
     };
     document.addEventListener("mousedown", handleMouseDown);
@@ -286,7 +362,7 @@ export function AppSidebar({
       document.removeEventListener("mousedown", handleMouseDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [switcherOpen]);
+  }, [switcherOpen, adminMenuOpen]);
 
   const clearHoverTimeout = useCallback(() => {
     if (hoverTimeoutRef.current !== null) {
@@ -343,7 +419,7 @@ export function AppSidebar({
     childCount: number
   ): { top: number; caretTop: number } => {
     const rect = triggerEl.getBoundingClientRect();
-    const estimatedHeight = 76 + childCount * 44;
+    const estimatedHeight = Math.min(76 + childCount * 44, window.innerHeight * 0.78);
     const viewportHeight = window.innerHeight;
     const idealTop = rect.top - 12;
     const clampedTop = Math.max(
@@ -374,6 +450,7 @@ export function AppSidebar({
     if (isLoggingOut) return;
     setFlyout(null);
     setSwitcherOpen(false);
+    setAdminMenuOpen(false);
     startLogoutTransition(async () => {
       await logoutAction();
       onCloseMobile?.();
@@ -389,13 +466,17 @@ export function AppSidebar({
 
   const activeFlyoutNode = useMemo(
     () =>
-      flyout && flyout.nodeId !== WORKSPACE_FLYOUT_ID
-        ? items.find((item) => item.id === flyout.nodeId && item.children) ?? null
+      flyout &&
+      flyout.nodeId !== WORKSPACE_FLYOUT_ID &&
+      flyout.nodeId !== ADMIN_FLYOUT_ID
+        ? items.find((item) => item.id === flyout.nodeId && item.children) ??
+          null
         : null,
     [items, flyout]
   );
 
   const isWorkspaceFlyoutOpen = flyout?.nodeId === WORKSPACE_FLYOUT_ID;
+  const isAdminFlyoutOpen = flyout?.nodeId === ADMIN_FLYOUT_ID;
   const isProfileActive = pathname.startsWith("/profile");
 
   // Expanded Sidebar Renderer (used by Desktop Expanded + Mobile Slide-Over Drawer)
@@ -437,13 +518,13 @@ export function AppSidebar({
         )}
       </div>
 
-      {/* Navigation Body: State 1 (Root) <-> State 2 (Drill-Down Sub-Menu) */}
+      {/* Navigation Body: Strictly Flat Accounting Items (+ Projects > Drill-Down in GENERAL) */}
       <nav
         aria-label="Workspace navigation"
-        className="flex-1 overflow-y-auto px-3.5 py-4 scrollbar-on-blue"
+        className="flex-1 overflow-y-auto px-3.5 py-3.5 scrollbar-on-blue"
       >
         {activeDrillGroup ? (
-          /* STATE 2: Expanded Drill-Down Sub-Menu */
+          /* STATE 2: Drill-Down Sub-Menu (Dynamic Projects list inside GENERAL) */
           <div
             key={`drill-${activeDrillGroup.id}`}
             className="animate-sidebar-drill-in"
@@ -519,8 +600,8 @@ export function AppSidebar({
             </ul>
           </div>
         ) : (
-          /* STATE 1: Expanded Root Menu */
-          <ul key="root-menu" className="animate-sidebar-root-in space-y-1.5">
+          /* STATE 1: Flat 1-Click Root Menu */
+          <ul key="root-menu" className="animate-sidebar-root-in space-y-1">
             {items.map((node) => {
               const Icon = ICON_MAP[node.icon];
 
@@ -565,7 +646,7 @@ export function AppSidebar({
                     className={cn(
                       "flex items-center justify-between gap-2.5 rounded-2xl text-sm transition-colors duration-150",
                       isActive
-                        ? "bg-white px-4 py-3 font-semibold text-[#0B46B8] shadow-sm"
+                        ? "bg-white px-4 py-2.5 font-semibold text-[#0B46B8] shadow-sm"
                         : "px-4 py-2.5 font-medium text-white/95 hover:bg-white/12 hover:text-white"
                     )}
                   >
@@ -599,20 +680,23 @@ export function AppSidebar({
         )}
       </nav>
 
-      {/* Functional Docked Footer: 1-Click Workspace Switcher + Security & Sign Out */}
-      <div className="mt-auto shrink-0 border-t border-white/15 p-3 space-y-2">
+      {/* Functional Docked Footer: 1-Click Workspace Switcher + Pinned Administration / Sign Out */}
+      <div
+        ref={isMobileDrawer ? mobileFooterRef : desktopFooterRef}
+        className="mt-auto shrink-0 border-t border-white/15 p-3 space-y-2"
+      >
         {activeWorkspace && (
-          <div
-            ref={isMobileDrawer ? mobileSwitcherRef : desktopSwitcherRef}
-            className="relative"
-          >
+          <div className="relative">
             {canSwitchWorkspaces ? (
               <>
                 <button
                   type="button"
                   aria-haspopup="menu"
                   aria-expanded={switcherOpen}
-                  onClick={() => setSwitcherOpen((prev) => !prev)}
+                  onClick={() => {
+                    setAdminMenuOpen(false);
+                    setSwitcherOpen((prev) => !prev);
+                  }}
                   className="flex w-full items-center justify-between gap-2.5 rounded-2xl border border-white/20 bg-white/[0.12] px-3 py-2.5 text-left transition-all duration-150 hover:bg-white/[0.18] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 cursor-pointer"
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
@@ -641,7 +725,7 @@ export function AppSidebar({
                     <p className="px-2.5 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-wider text-sky-100/75">
                       Authorized Workspaces ({workspaces.length})
                     </p>
-                    <ul className="space-y-1">
+                    <ul className="max-h-60 overflow-y-auto space-y-1 scrollbar-on-blue">
                       {workspaces.map((ws) => {
                         const isCurrent = ws.id === activeWorkspace.id;
                         return (
@@ -650,6 +734,8 @@ export function AppSidebar({
                               href={getWorkspaceHref(ws)}
                               role="menuitem"
                               onClick={() => {
+                                setLastWorkspaceSlug(ws.slug);
+                                persistLastWorkspaceCookie(ws.slug);
                                 setSwitcherOpen(false);
                                 if (isMobileDrawer) {
                                   onCloseMobile?.();
@@ -689,7 +775,7 @@ export function AppSidebar({
                 )}
               </>
             ) : (
-              /* Single-Workspace User Locked Status Tile (Zero RBAC Leakage) */
+              /* Single-Workspace User Locked Status Tile */
               <div
                 title={`Assigned exclusively to ${getWorkspaceLabel(activeWorkspace)}`}
                 className="flex w-full items-center justify-between gap-2.5 rounded-2xl border border-white/20 bg-white/[0.10] px-3 py-2.5"
@@ -716,41 +802,147 @@ export function AppSidebar({
           </div>
         )}
 
-        {/* Quick Account Utility Split Row: Security + Sign Out */}
-        <div className="grid grid-cols-2 gap-1.5">
-          <Link
-            href="/profile"
-            onClick={isMobileDrawer ? onCloseMobile : undefined}
-            className={cn(
-              "flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium transition-colors duration-150",
-              isProfileActive
-                ? "bg-white font-semibold text-[#0B46B8] shadow-xs"
-                : "bg-white/[0.08] text-white/90 hover:bg-white/[0.16] hover:text-white"
+        {/* Bottom Dock Utility Row: Pinned Administration (RBAC-Gated) + Sign Out */}
+        {canAccessAdmin ? (
+          <div className="relative">
+            {adminMenuOpen && (
+              <div
+                role="menu"
+                aria-label="Administration menu"
+                className="animate-dropdown-in absolute bottom-full left-0 right-0 z-50 mb-2 rounded-2xl border border-white/25 bg-gradient-to-b from-[#0E4CC4] to-[#08338A] p-2 shadow-[0_20px_50px_rgba(3,15,50,0.45)] ring-1 ring-inset ring-white/15 backdrop-blur-xl"
+              >
+                <p className="px-2.5 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-wider text-sky-100/75">
+                  Administration
+                </p>
+                <ul className="space-y-1">
+                  {adminItems.map((item) => {
+                    const ItemIcon = ICON_MAP[item.icon];
+                    const isItemActive =
+                      pathname === item.href ||
+                      pathname.startsWith(`${item.href}/`);
+                    return (
+                      <li key={item.id} role="none">
+                        <Link
+                          href={item.href}
+                          role="menuitem"
+                          onClick={() => {
+                            setAdminMenuOpen(false);
+                            if (isMobileDrawer) {
+                              onCloseMobile?.();
+                            }
+                          }}
+                          className={cn(
+                            "flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs transition-colors duration-150",
+                            isItemActive
+                              ? "bg-white font-semibold text-[#0B46B8] shadow-xs"
+                              : "font-medium text-white/90 hover:bg-white/14 hover:text-white"
+                          )}
+                        >
+                          <ItemIcon
+                            className={cn(
+                              "h-3.5 w-3.5 shrink-0",
+                              isItemActive ? "text-[#1668E8]" : "text-sky-100"
+                            )}
+                          />
+                          <span className="truncate">{item.label}</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             )}
-          >
-            <KeyRound
-              className={cn(
-                "h-3.5 w-3.5 shrink-0",
-                isProfileActive ? "text-[#1668E8]" : "text-sky-100"
-              )}
-            />
-            <span>Security</span>
-          </Link>
 
-          <button
-            type="button"
-            disabled={isLoggingOut}
-            onClick={handleLogout}
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.08] px-2.5 py-2 text-xs font-medium text-white/90 transition-colors duration-150 hover:bg-rose-500/25 hover:text-white disabled:opacity-60 cursor-pointer"
-          >
-            {isLoggingOut ? (
-              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
-            ) : (
-              <LogOut className="h-3.5 w-3.5 shrink-0" />
-            )}
-            <span>{isLoggingOut ? "Signing..." : "Sign Out"}</span>
-          </button>
-        </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={adminMenuOpen}
+                onClick={() => {
+                  setSwitcherOpen(false);
+                  setAdminMenuOpen((prev) => !prev);
+                }}
+                className={cn(
+                  "flex flex-1 min-w-0 items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 cursor-pointer",
+                  isAdminRouteActive || adminMenuOpen
+                    ? "bg-white font-semibold text-[#0B46B8] shadow-xs"
+                    : "bg-white/[0.08] font-medium text-white/90 hover:bg-white/[0.16] hover:text-white"
+                )}
+              >
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <ShieldCheck
+                    className={cn(
+                      "h-3.5 w-3.5 shrink-0",
+                      isAdminRouteActive || adminMenuOpen
+                        ? "text-[#1668E8]"
+                        : "text-sky-100"
+                    )}
+                  />
+                  <span className="whitespace-nowrap">Administration</span>
+                </span>
+                <ChevronUp
+                  className={cn(
+                    "h-3.5 w-3.5 shrink-0 transition-transform duration-150",
+                    isAdminRouteActive || adminMenuOpen
+                      ? "text-[#1668E8]"
+                      : "text-white/70",
+                    adminMenuOpen && "rotate-180"
+                  )}
+                />
+              </button>
+
+              <button
+                type="button"
+                disabled={isLoggingOut}
+                onClick={handleLogout}
+                className="flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-white/[0.08] px-2.5 py-2 text-xs font-medium text-white/90 transition-colors duration-150 hover:bg-rose-500/25 hover:text-white disabled:opacity-60 cursor-pointer whitespace-nowrap"
+              >
+                {isLoggingOut ? (
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                ) : (
+                  <LogOut className="h-3.5 w-3.5 shrink-0" />
+                )}
+                <span>{isLoggingOut ? "..." : "Sign Out"}</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          /* Non-Admin Utility Row: Security + Sign Out */
+          <div className="grid grid-cols-2 gap-1.5">
+            <Link
+              href="/profile"
+              onClick={isMobileDrawer ? onCloseMobile : undefined}
+              className={cn(
+                "flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium transition-colors duration-150",
+                isProfileActive
+                  ? "bg-white font-semibold text-[#0B46B8] shadow-xs"
+                  : "bg-white/[0.08] text-white/90 hover:bg-white/[0.16] hover:text-white"
+              )}
+            >
+              <KeyRound
+                className={cn(
+                  "h-3.5 w-3.5 shrink-0",
+                  isProfileActive ? "text-[#1668E8]" : "text-sky-100"
+                )}
+              />
+              <span>Security</span>
+            </Link>
+
+            <button
+              type="button"
+              disabled={isLoggingOut}
+              onClick={handleLogout}
+              className="flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.08] px-2.5 py-2 text-xs font-medium text-white/90 transition-colors duration-150 hover:bg-rose-500/25 hover:text-white disabled:opacity-60 cursor-pointer"
+            >
+              {isLoggingOut ? (
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+              ) : (
+                <LogOut className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span>{isLoggingOut ? "Signing..." : "Sign Out"}</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -785,9 +977,9 @@ export function AppSidebar({
       {/* Collapsed Icon Stack */}
       <nav
         aria-label="Workspace icon navigation"
-        className="flex-1 w-full overflow-y-auto py-4 scrollbar-on-blue"
+        className="flex-1 w-full overflow-y-auto py-3.5 scrollbar-on-blue"
       >
-        <ul className="flex flex-col items-center gap-2">
+        <ul className="flex flex-col items-center gap-1.5">
           {items.map((node) => {
             const Icon = ICON_MAP[node.icon];
 
@@ -879,7 +1071,7 @@ export function AppSidebar({
         </ul>
       </nav>
 
-      {/* Collapsed Footer Utility Dock: Quick Workspace Switcher + Sign Out */}
+      {/* Collapsed Footer Utility Dock: Workspace Switcher + Administration Flyout + Sign Out */}
       <div className="mt-auto flex w-full shrink-0 flex-col items-center gap-2 border-t border-white/15 py-3">
         {activeWorkspace &&
           (canSwitchWorkspaces ? (
@@ -935,6 +1127,43 @@ export function AppSidebar({
             </div>
           ))}
 
+        {canAccessAdmin && (
+          <button
+            type="button"
+            aria-label="Administration"
+            aria-expanded={isAdminFlyoutOpen}
+            onMouseEnter={(e) =>
+              openFlyoutForId(
+                ADMIN_FLYOUT_ID,
+                adminItems.length,
+                e.currentTarget,
+                false
+              )
+            }
+            onMouseLeave={scheduleFlyoutClose}
+            onClick={(e) => {
+              if (isAdminFlyoutOpen && flyout?.pinned) {
+                setFlyout(null);
+              } else {
+                openFlyoutForId(
+                  ADMIN_FLYOUT_ID,
+                  adminItems.length,
+                  e.currentTarget,
+                  true
+                );
+              }
+            }}
+            className={cn(
+              "flex h-10 w-10 items-center justify-center rounded-xl transition-all duration-150 cursor-pointer",
+              isAdminRouteActive || isAdminFlyoutOpen
+                ? "bg-white text-[#0B46B8] shadow-md"
+                : "bg-white/[0.10] text-white/90 hover:bg-white/20 hover:text-white"
+            )}
+          >
+            <ShieldCheck className="h-[18px] w-[18px]" />
+          </button>
+        )}
+
         <button
           type="button"
           disabled={isLoggingOut}
@@ -975,7 +1204,7 @@ export function AppSidebar({
         {isCollapsed ? renderCollapsedRail() : renderExpandedSidebar(false)}
       </aside>
 
-      {/* Mobile & Tablet Touch-First Slide-Over Drawer (Always Expanded with States 1 & 2) */}
+      {/* Mobile & Tablet Touch-First Slide-Over Drawer */}
       {mobileOpen && (
         <div
           className="fixed inset-0 z-50 lg:hidden"
@@ -993,7 +1222,7 @@ export function AppSidebar({
         </div>
       )}
 
-      {/* State 3 Floating Flyout Popover for Nav Groups (Portal) */}
+      {/* State 3 Floating Flyout Popover for Nav Groups (e.g., Projects in GENERAL) */}
       {mounted &&
         isCollapsed &&
         flyout &&
@@ -1008,14 +1237,12 @@ export function AppSidebar({
             style={{ top: flyout.top }}
             className="animate-flyout-in fixed left-[84px] z-50 min-w-[235px] rounded-2xl border border-white/20 bg-flyout-brand p-4 text-white ring-1 ring-inset ring-white/15 shadow-[0_22px_54px_-10px_rgba(9,54,148,0.48)]"
           >
-            {/* Left-Pointing Rotated Square Caret */}
             <span
               aria-hidden="true"
               style={{ top: flyout.caretTop }}
               className="pointer-events-none absolute -left-[6px] h-3 w-3 rotate-45 border-b border-l border-white/20 bg-[#1153D1]"
             />
 
-            {/* Header Row */}
             <div className="mb-2.5 flex items-center justify-between gap-4 border-b border-white/18 pb-3">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-sky-200 shadow-[0_0_8px_rgba(186,230,253,0.9)]" />
@@ -1028,7 +1255,6 @@ export function AppSidebar({
               </span>
             </div>
 
-            {/* Flyout Child Links */}
             <ul className="max-h-[70vh] overflow-y-auto space-y-1 scrollbar-on-blue">
               {activeFlyoutNode.children?.map((child) => {
                 const ChildIcon = ICON_MAP[child.icon];
@@ -1092,7 +1318,7 @@ export function AppSidebar({
           document.body
         )}
 
-      {/* State 3 Floating Flyout Popover for Collapsed Footer Workspace Switcher (Portal) */}
+      {/* State 3 Floating Flyout Popover for Collapsed Footer Workspace Switcher */}
       {mounted &&
         isCollapsed &&
         flyout &&
@@ -1108,7 +1334,6 @@ export function AppSidebar({
             style={{ top: flyout.top }}
             className="animate-flyout-in fixed left-[84px] z-50 min-w-[240px] rounded-2xl border border-white/20 bg-flyout-brand p-4 text-white ring-1 ring-inset ring-white/15 shadow-[0_22px_54px_-10px_rgba(9,54,148,0.48)]"
           >
-            {/* Left-Pointing Rotated Square Caret */}
             <span
               aria-hidden="true"
               style={{ top: flyout.caretTop }}
@@ -1135,7 +1360,11 @@ export function AppSidebar({
                     <Link
                       href={getWorkspaceHref(ws)}
                       role="menuitem"
-                      onClick={() => setFlyout(null)}
+                      onClick={() => {
+                        setLastWorkspaceSlug(ws.slug);
+                        persistLastWorkspaceCookie(ws.slug);
+                        setFlyout(null);
+                      }}
                       className={cn(
                         "flex items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors duration-150",
                         isCurrent
@@ -1161,6 +1390,76 @@ export function AppSidebar({
                       {isCurrent && (
                         <Check className="h-4 w-4 shrink-0 text-[#1668E8]" />
                       )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>,
+          document.body
+        )}
+
+      {/* State 3 Floating Flyout Popover for Collapsed Footer Pinned Administration */}
+      {mounted &&
+        isCollapsed &&
+        flyout &&
+        isAdminFlyoutOpen &&
+        canAccessAdmin &&
+        createPortal(
+          <div
+            ref={flyoutRef}
+            role="menu"
+            aria-label="Administration"
+            onMouseEnter={clearHoverTimeout}
+            onMouseLeave={scheduleFlyoutClose}
+            style={{ top: flyout.top }}
+            className="animate-flyout-in fixed left-[84px] z-50 min-w-[235px] rounded-2xl border border-white/20 bg-flyout-brand p-4 text-white ring-1 ring-inset ring-white/15 shadow-[0_22px_54px_-10px_rgba(9,54,148,0.48)]"
+          >
+            <span
+              aria-hidden="true"
+              style={{ top: flyout.caretTop }}
+              className="pointer-events-none absolute -left-[6px] h-3 w-3 rotate-45 border-b border-l border-white/20 bg-[#0D47BC]"
+            />
+
+            <div className="mb-2.5 flex items-center justify-between gap-4 border-b border-white/18 pb-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="h-2 w-2 shrink-0 rounded-full bg-sky-200 shadow-[0_0_8px_rgba(186,230,253,0.9)]" />
+                <span className="truncate text-xs font-bold uppercase tracking-wider text-white">
+                  Administration
+                </span>
+              </div>
+              <span className="shrink-0 rounded-lg border border-white/25 bg-white/14 px-2.5 py-0.5 text-[11px] font-medium text-white">
+                Menu
+              </span>
+            </div>
+
+            <ul className="space-y-1">
+              {adminItems.map((item) => {
+                const ItemIcon = ICON_MAP[item.icon];
+                const isActive =
+                  pathname === item.href ||
+                  pathname.startsWith(`${item.href}/`);
+
+                return (
+                  <li key={item.id} role="none">
+                    <Link
+                      href={item.href}
+                      role="menuitem"
+                      onClick={() => setFlyout(null)}
+                      className={cn(
+                        "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors duration-150",
+                        isActive
+                          ? "bg-white font-semibold text-[#0B46B8] shadow-sm"
+                          : "font-medium text-white/90 hover:bg-white/14 hover:text-white"
+                      )}
+                    >
+                      <ItemIcon
+                        className={cn(
+                          "h-4 w-4 shrink-0",
+                          isActive ? "text-[#1668E8]" : "text-sky-100"
+                        )}
+                      />
+                      <span className="truncate">{item.label}</span>
                     </Link>
                   </li>
                 );

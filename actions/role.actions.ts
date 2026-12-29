@@ -14,6 +14,7 @@ import { slugify } from "@/lib/utils";
 import type { ActionResult } from "@/types";
 
 const ESSENTIAL_ADMIN_PERMISSIONS = [
+  "admin.projects.manage",
   "admin.users.view",
   "admin.users.edit",
   "admin.users.manage",

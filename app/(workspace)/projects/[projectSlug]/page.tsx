@@ -6,7 +6,8 @@ import {
   Building,
   FileCheck2,
   FileSpreadsheet,
-  HandCoins,
+  Landmark,
+  ListTree,
   MapPin,
   Scale,
   TrendingDown,
@@ -16,11 +17,11 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import {
-  hasPermission,
+  hasAnyPermission,
   requirePermission,
   requireProjectAccess,
 } from "@/lib/rbac";
-import { getProjectSummary } from "@/lib/dummy-data";
+import { getProjectLiveDashboardData } from "@/lib/accounting-reports";
 import { formatBDT, toDecimal } from "@/lib/money";
 import { GlassSpotlightCard } from "@/components/dashboard/GlassSpotlightCard";
 import { KpiCard } from "@/components/dashboard/KpiCard";
@@ -49,79 +50,94 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
   const { auth, workspace } = await requireProjectAccess(projectSlug);
   await requirePermission("dashboard.view");
 
-  const [centers, summary] = await Promise.all([
+  const [centers, accountHeadsCount, treasuryAccountsCount] = await Promise.all([
     prisma.center.findMany({
       where: { projectId: workspace.id, isActive: true },
       orderBy: { code: "asc" },
       select: { id: true, code: true, name: true, location: true },
     }),
-    Promise.resolve(getProjectSummary(workspace.slug)),
+    prisma.accountHead.count({
+      where: { projectId: workspace.id, isActive: true },
+    }),
+    prisma.treasuryAccount.count({
+      where: { projectId: workspace.id, isActive: true },
+    }),
   ]);
+
+  const activeCenterCount = Math.max(centers.length, workspace.centersCount);
+  const summary = await getProjectLiveDashboardData({
+    ...workspace,
+    centersCount: activeCenterCount,
+    centerCount: activeCenterCount,
+  });
 
   const executionPct = safePercent(
     summary.totalExpenditure,
     summary.totalIncome
   );
-  const activeCenterCount = centers.length || summary.activeCenters;
 
   const moduleShortcuts = [
+    {
+      title: "Voucher",
+      desc: "Double-entry RV, PV, CV & JV",
+      href: `/projects/${workspace.slug}/voucher`,
+      icon: FileCheck2,
+      perms: [
+        "voucher.view",
+        "accounts.voucher.create",
+        "accounts.voucher.approve",
+      ],
+      heroQuick: true,
+    },
     {
       title: "Cashbook",
       desc: "Cash, Bank & MFS daily register",
       href: `/projects/${workspace.slug}/cashbook`,
       icon: BookOpen,
-      perm: "cashbook.view",
+      perms: ["cashbook.view"],
       heroQuick: true,
+    },
+    {
+      title: "Ledger",
+      desc: "Head-wise transaction history",
+      href: `/projects/${workspace.slug}/ledger`,
+      icon: FileSpreadsheet,
+      perms: ["ledger.view"],
+      heroQuick: false,
     },
     {
       title: "Trial Balance",
       desc: "Balanced Debit / Credit schedule",
       href: `/projects/${workspace.slug}/trial-balance`,
       icon: Scale,
-      perm: "trial_balance.view",
+      perms: ["trial_balance.view"],
       heroQuick: true,
-    },
-    {
-      title: "General Ledger",
-      desc: "Head-wise transaction history",
-      href: `/projects/${workspace.slug}/ledger`,
-      icon: FileSpreadsheet,
-      perm: "ledger.view",
-      heroQuick: false,
-    },
-    {
-      title: "Voucher",
-      desc: "Draft / Approved + Cheque & TrxID",
-      href: `/projects/${workspace.slug}/voucher`,
-      icon: FileCheck2,
-      perm: "voucher.view",
-      heroQuick: true,
-    },
-    {
-      title: "Advance",
-      desc: "Staff & vendor advance aging",
-      href: `/projects/${workspace.slug}/advance`,
-      icon: Wallet,
-      perm: "advance.view",
-      heroQuick: false,
-    },
-    {
-      title: "Loan (Liability)",
-      desc: "Excluded from Income · Balance Sheet",
-      href: `/projects/${workspace.slug}/loan`,
-      icon: HandCoins,
-      perm: "loan.view",
-      heroQuick: false,
     },
     {
       title: "Staff & Payroll",
       desc: "Center staff & monthly payroll",
       href: `/projects/${workspace.slug}/staff-payroll`,
       icon: Users,
-      perm: "staff_payroll.view",
+      perms: ["staff_payroll.view", "payroll.manage"],
+      heroQuick: false,
+    },
+    {
+      title: "Chart of Accounts",
+      desc: `${accountHeadsCount} active ledger account heads`,
+      href: `/projects/${workspace.slug}/chart-of-accounts`,
+      icon: ListTree,
+      perms: ["accounts.coa.manage", "ledger.view"],
       heroQuick: true,
     },
-  ].filter((m) => hasPermission(auth, m.perm));
+    {
+      title: "Treasury Accounts",
+      desc: `${treasuryAccountsCount} active Cash, Bank & MFS channels`,
+      href: `/projects/${workspace.slug}/treasury`,
+      icon: Landmark,
+      perms: ["accounts.treasury.manage", "bank_mfs.view"],
+      heroQuick: false,
+    },
+  ].filter((m) => hasAnyPermission(auth, m.perms));
 
   const heroQuickLinks = moduleShortcuts.filter((m) => m.heroQuick);
 
@@ -254,9 +270,17 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
           title="Project Balance (Fund Variance)"
           value={formatBDT(summary.projectBalance)}
           subtitle={`Bank ${formatBDT(summary.bankBalance)} · MFS ${formatBDT(summary.mfsBalance)} · Cash ${formatBDT(summary.cashInHand)}`}
-          badge="Positive Surplus"
-          badgeVariant="emerald"
-          accent="emerald"
+          badge={
+            summary.projectBalance > 0
+              ? "Positive Surplus"
+              : summary.projectBalance < 0
+                ? "Deficit Alert"
+                : "Balanced"
+          }
+          badgeVariant={
+            summary.projectBalance < 0 ? "red" : "emerald"
+          }
+          accent={summary.projectBalance < 0 ? "red" : "emerald"}
           icon={<Wallet className="h-4 w-4" />}
         />
 
@@ -271,23 +295,23 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
         />
 
         <KpiCard
-          title="Outstanding Advances"
-          value={formatBDT(summary.outstandingAdvances)}
-          subtitle="Pending staff & vendor settlement bills"
-          badge="Track Aging"
-          badgeVariant="amber"
-          accent="amber"
-          icon={<FileCheck2 className="h-4 w-4" />}
+          title="Chart of Accounts"
+          value={String(accountHeadsCount)}
+          subtitle="Active project ledger account heads"
+          badge="Isolated COA"
+          badgeVariant="blue"
+          accent="blue"
+          icon={<ListTree className="h-4 w-4" />}
         />
 
         <KpiCard
-          title="Bank Loan Liability"
-          value={formatBDT(summary.bankLoanLiability)}
-          subtitle="Working capital bridge & revolving loan"
-          badge="Liability — Excluded from Income"
-          badgeVariant="red"
-          accent="red"
-          icon={<HandCoins className="h-4 w-4" />}
+          title="Treasury Accounts"
+          value={String(treasuryAccountsCount)}
+          subtitle="Active Cash, Bank & MFS channels"
+          badge="Multi-Channel"
+          badgeVariant="emerald"
+          accent="emerald"
+          icon={<Landmark className="h-4 w-4" />}
         />
       </div>
 
@@ -321,30 +345,36 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
             </p>
           </div>
           <div className="space-y-4">
-            {summary.expenseBreakdown.map((item) => {
-              const pct = safePercent(item.amount, summary.totalExpenditure);
-              return (
-                <div key={item.category} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-800">
-                      {item.category}
-                    </span>
-                    <span className="font-semibold text-slate-950 font-tabular">
-                      {formatBDT(item.amount)}{" "}
-                      <span className="font-normal text-slate-400">
-                        ({pct}%)
+            {summary.expenseBreakdown.length > 0 ? (
+              summary.expenseBreakdown.map((item) => {
+                const pct = safePercent(item.amount, summary.totalExpenditure);
+                return (
+                  <div key={item.category} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-800">
+                        {item.category}
                       </span>
-                    </span>
+                      <span className="font-semibold text-slate-950 font-tabular">
+                        {formatBDT(item.amount)}{" "}
+                        <span className="font-normal text-slate-400">
+                          ({pct}%)
+                        </span>
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/75">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-[#1668E8] to-[#06B6D4]"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/75">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#1668E8] to-[#06B6D4]"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })
+            ) : (
+              <p className="rounded-xl border border-slate-200/75 bg-slate-50/70 p-4 text-xs text-slate-500">
+                No expenditure entries recorded for this workspace yet.
+              </p>
+            )}
           </div>
         </GlassSpotlightCard>
       </div>

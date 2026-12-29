@@ -36,7 +36,10 @@ export function Topbar({
 
   const workspaceBadge = (() => {
     if (pathname.startsWith("/general")) {
-      return "GENERAL";
+      return "CIS CENTRAL";
+    }
+    if (pathname === "/projects") {
+      return "PROJECTS";
     }
     if (pathname.startsWith("/projects/")) {
       const slug = pathname.split("/")[2];
@@ -51,19 +54,35 @@ export function Topbar({
 
   const routeDetail = (() => {
     if (pathname.startsWith("/general")) {
-      return pathname.includes("/expenses")
-        ? "Admin Expenses"
-        : "Consolidated Overview";
+      const sub = pathname.split("/")[2];
+      if (!sub) return "CIS Central Overview";
+      if (sub === "expenses") return "Admin Expenses";
+      if (sub === "chart-of-accounts") return "Chart of Accounts";
+      if (sub === "treasury") return "Treasury Accounts";
+      if (sub === "staff-payroll") return "Staff & Payroll";
+      if (sub === "pf") return "Provident Fund (PF)";
+      if (sub === "trial-balance") return "Trial Balance";
+      return sub
+        .split("-")
+        .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+        .join(" ");
+    }
+    if (pathname === "/projects") {
+      return "Projects Directory";
     }
     if (pathname.startsWith("/projects/")) {
       const sub = pathname.split("/")[3];
+      if (!sub) return "Project Overview";
+      if (sub === "chart-of-accounts") return "Chart of Accounts";
+      if (sub === "treasury") return "Treasury Accounts";
+      if (sub === "staff-payroll") return "Staff & Payroll";
+      if (sub === "trial-balance") return "Trial Balance";
       return sub
-        ? sub
-            .split("-")
-            .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
-            .join(" ")
-        : "Project Overview";
+        .split("-")
+        .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+        .join(" ");
     }
+    if (pathname.startsWith("/admin/projects")) return "Projects";
     if (pathname.startsWith("/admin/users")) return "User Management";
     if (pathname.startsWith("/admin/roles")) return "Roles & Permissions";
     if (pathname.startsWith("/admin/audit-logs")) return "Audit Logs";

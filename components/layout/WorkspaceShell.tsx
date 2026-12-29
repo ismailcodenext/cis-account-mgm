@@ -16,6 +16,7 @@ interface WorkspaceShellProps {
   roleName: string;
   permissions: string[];
   workspaces: WorkspaceSummary[];
+  initialActiveWorkspaceSlug: string | null;
   initialNotifications: SerializedNotificationRow[];
   initialUnreadCount: number;
   children: React.ReactNode;
@@ -27,6 +28,7 @@ export function WorkspaceShell({
   roleName,
   permissions,
   workspaces,
+  initialActiveWorkspaceSlug,
   initialNotifications,
   initialUnreadCount,
   children,
@@ -82,6 +84,7 @@ export function WorkspaceShell({
         workspaces={workspaces}
         permissions={permissions}
         roleName={roleName}
+        initialActiveWorkspaceSlug={initialActiveWorkspaceSlug}
         isCollapsed={isCollapsed}
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
