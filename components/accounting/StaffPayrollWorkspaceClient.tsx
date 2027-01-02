@@ -441,7 +441,6 @@ export function StaffPayrollWorkspaceClient({
     <div className="space-y-5 animate-fade-up min-w-0">
       <PageHeader
         title={`${workspace.isGeneral ? "CIS Central" : workspace.code.replace(/_/g, " ")} Staff & Payroll`}
-        description={`Staff roster, Employee-Only PF configuration (GL 2020), Maker-Checker monthly payroll runs, and direct PV voucher postings to GL 5020 under ${workspace.isGeneral ? "CIS Central" : workspace.name}.`}
         badge={`${kpis.activeStaffCount} Active Staff`}
         badgeVariant="blue"
         actions={

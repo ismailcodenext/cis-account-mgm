@@ -313,6 +313,204 @@ export async function getWorkspaceVouchersData(projectId: string): Promise<{
   };
 }
 
+export async function getWorkspaceVoucherFormOptions(projectId: string): Promise<{
+  accountHeads: Array<{
+    id: string;
+    code: string;
+    name: string;
+    category: AccountCategoryType;
+    subType: AccountSubTypeValue;
+  }>;
+  treasuryAccounts: Array<{
+    id: string;
+    code: string;
+    name: string;
+    channel: TreasuryChannelType;
+    institution: string | null;
+    accountNumber: string | null;
+    accountHeadId: string;
+  }>;
+}> {
+  const [accountHeads, treasuryAccounts] = await Promise.all([
+    prisma.accountHead.findMany({
+      where: { projectId, isActive: true },
+      orderBy: [{ category: "asc" }, { code: "asc" }],
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        category: true,
+        subType: true,
+      },
+    }),
+    prisma.treasuryAccount.findMany({
+      where: { projectId, isActive: true },
+      orderBy: [{ channel: "asc" }, { code: "asc" }],
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        channel: true,
+        institution: true,
+        accountNumber: true,
+        accountHeadId: true,
+      },
+    }),
+  ]);
+
+  return {
+    accountHeads: accountHeads.map((h) => ({
+      id: h.id,
+      code: h.code,
+      name: h.name,
+      category: h.category as AccountCategoryType,
+      subType: h.subType as AccountSubTypeValue,
+    })),
+    treasuryAccounts: treasuryAccounts.map((t) => ({
+      id: t.id,
+      code: t.code,
+      name: t.name,
+      channel: normalizeTreasuryChannel(t.channel),
+      institution: t.institution,
+      accountNumber: t.accountNumber,
+      accountHeadId: t.accountHeadId,
+    })),
+  };
+}
+
+export async function getWorkspaceVoucherById(
+  projectId: string,
+  voucherId: string
+): Promise<SerializedVoucherRow | null> {
+  const v = await prisma.voucher.findFirst({
+    where: { id: voucherId, projectId },
+    select: {
+      id: true,
+      voucherNo: true,
+      projectId: true,
+      voucherDate: true,
+      mode: true,
+      channel: true,
+      treasuryAccountId: true,
+      counterTreasuryAccountId: true,
+      totalAmount: true,
+      payeeOrSource: true,
+      narration: true,
+      mfsProvider: true,
+      mfsTrxId: true,
+      status: true,
+      createdById: true,
+      approvedById: true,
+      approvedAt: true,
+      rejectedReason: true,
+      createdAt: true,
+      updatedAt: true,
+      treasuryAccount: { select: { code: true, name: true } },
+      counterTreasuryAccount: { select: { code: true, name: true } },
+      createdBy: { select: { name: true } },
+      approvedBy: { select: { name: true } },
+      lines: {
+        orderBy: { id: "asc" },
+        select: {
+          id: true,
+          accountHeadId: true,
+          debit: true,
+          credit: true,
+          lineMemo: true,
+          accountHead: { select: { code: true, name: true, category: true } },
+        },
+      },
+      chequeRecord: {
+        select: {
+          id: true,
+          voucherId: true,
+          treasuryAccountId: true,
+          chequeNo: true,
+          chequeDate: true,
+          payeeName: true,
+          bankName: true,
+          amount: true,
+          status: true,
+          clearedAt: true,
+          remarks: true,
+        },
+      },
+    },
+  });
+
+  if (!v) return null;
+
+  const now = new Date();
+  let serializedCheque: SerializedVoucherRow["chequeRecord"] = null;
+  if (v.chequeRecord) {
+    const isPending =
+      v.status === "APPROVED" &&
+      (v.chequeRecord.status === "ISSUED" ||
+        v.chequeRecord.status === "PENDING_ENCASHMENT");
+    const daysPending = isPending
+      ? diffDhakaDays(v.chequeRecord.chequeDate, now)
+      : 0;
+
+    serializedCheque = {
+      id: v.chequeRecord.id,
+      voucherId: v.chequeRecord.voucherId,
+      treasuryAccountId: v.chequeRecord.treasuryAccountId,
+      chequeNo: v.chequeRecord.chequeNo,
+      chequeDate: formatDhakaYmd(v.chequeRecord.chequeDate),
+      payeeName: v.chequeRecord.payeeName,
+      bankName: v.chequeRecord.bankName,
+      amount: d(v.chequeRecord.amount).toFixed(2),
+      status: v.chequeRecord.status as ChequeStatusType,
+      clearedAt: v.chequeRecord.clearedAt
+        ? v.chequeRecord.clearedAt.toISOString()
+        : null,
+      remarks: v.chequeRecord.remarks,
+      daysPending,
+      isOverdue3d: isPending && daysPending > 3,
+    };
+  }
+
+  return {
+    id: v.id,
+    voucherNo: v.voucherNo,
+    projectId: v.projectId,
+    voucherDate: formatDhakaYmd(v.voucherDate),
+    mode: v.mode as VoucherModeType,
+    channel: v.channel as PaymentChannelType,
+    treasuryAccountId: v.treasuryAccountId,
+    treasuryAccountCode: v.treasuryAccount?.code ?? null,
+    treasuryAccountName: v.treasuryAccount?.name ?? null,
+    counterTreasuryAccountId: v.counterTreasuryAccountId,
+    counterTreasuryAccountCode: v.counterTreasuryAccount?.code ?? null,
+    counterTreasuryAccountName: v.counterTreasuryAccount?.name ?? null,
+    totalAmount: d(v.totalAmount).toFixed(2),
+    payeeOrSource: v.payeeOrSource,
+    narration: v.narration,
+    mfsProvider: v.mfsProvider,
+    mfsTrxId: v.mfsTrxId,
+    status: v.status as VoucherStatusType,
+    createdById: v.createdById,
+    createdByName: v.createdBy.name,
+    approvedById: v.approvedById,
+    approvedByName: v.approvedBy?.name ?? null,
+    approvedAt: v.approvedAt ? v.approvedAt.toISOString() : null,
+    rejectedReason: v.rejectedReason,
+    lines: v.lines.map((line) => ({
+      id: line.id,
+      accountHeadId: line.accountHeadId,
+      accountHeadCode: line.accountHead.code,
+      accountHeadName: line.accountHead.name,
+      accountCategory: line.accountHead.category as AccountCategoryType,
+      debit: d(line.debit).toFixed(2),
+      credit: d(line.credit).toFixed(2),
+      lineMemo: line.lineMemo,
+    })),
+    chequeRecord: serializedCheque,
+    createdAt: v.createdAt.toISOString(),
+    updatedAt: v.updatedAt.toISOString(),
+  };
+}
+
 // ============================================================================
 // 2. Live T-Format Cashbook Engine (Zero Opening Double-Counting)
 // ============================================================================

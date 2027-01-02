@@ -225,7 +225,6 @@ export function LoanWorkspaceClient({
     <div className="space-y-5 animate-fade-up min-w-0">
       <PageHeader
         title="CIS Central Institutional & Bank Loans"
-        description="Balance-sheet loan liabilities (GL 2010), installment repayments, and interest tracking. Strictly excluded from Income and General Variance."
         badge="Liability Only"
         badgeVariant="indigo"
         actions={

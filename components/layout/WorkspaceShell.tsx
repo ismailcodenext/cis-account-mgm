@@ -108,7 +108,7 @@ export function WorkspaceShell({
           onToggleDesktopCollapse={handleToggleDesktopCollapse}
           onOpenMobileMenu={() => setMobileOpen(true)}
         />
-        <main className="@container/main flex min-h-[calc(100dvh-3.5rem)] sm:min-h-[calc(100dvh-4rem)] w-full min-w-0 flex-1 flex-col justify-between overflow-x-hidden px-3.5 pt-4 sm:px-5 sm:pt-5 lg:px-7 lg:pt-6">
+        <main className="@container/main flex min-h-[calc(100dvh-3.5rem)] sm:min-h-[calc(100dvh-4rem)] w-full min-w-0 flex-1 flex-col justify-between overflow-x-clip px-3.5 pt-4 sm:px-5 sm:pt-5 lg:px-7 lg:pt-6">
           <div className="min-w-0">{children}</div>
           <WorkspaceFooter />
         </main>

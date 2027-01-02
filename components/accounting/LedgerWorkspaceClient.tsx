@@ -19,7 +19,7 @@ import { DataTable } from "@/components/shared/DataTable";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Select,
   SelectContent,
@@ -191,7 +191,6 @@ export function LedgerWorkspaceClient({
     <div className="space-y-5 animate-fade-up min-w-0">
       <PageHeader
         title={`${workspace.isGeneral ? "CIS Central" : workspace.code.replace(/_/g, " ")} General Ledger`}
-        description="Account-head statement with category-aware running balances computed directly from Approved double-entry vouchers."
         badge={
           report.selectedHead
             ? `${report.selectedHead.code} · ${CATEGORY_SHORT[report.selectedHead.category]}`
@@ -212,9 +211,9 @@ export function LedgerWorkspaceClient({
       <GlassSpotlightCard className="p-4" hoverLift={false}>
         <form
           onSubmit={handleApply}
-          className="grid grid-cols-1 gap-3 @[960px]/main:grid-cols-12 @[960px]/main:items-end"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2 @[960px]/main:grid-cols-[minmax(0,1fr)_168px_168px_auto] @[960px]/main:items-end"
         >
-          <div className="min-w-0 w-full @[960px]/main:col-span-5">
+          <div className="min-w-0 w-full sm:col-span-2 @[960px]/main:col-span-1">
             <label className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               <BookOpen className="h-3 w-3" />
               Account Head
@@ -243,7 +242,7 @@ export function LedgerWorkspaceClient({
             </Select>
           </div>
 
-          <div className="@[960px]/main:col-span-2">
+          <div className="min-w-0">
             <label
               htmlFor="ledger-from"
               className="mb-1 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500"
@@ -251,16 +250,18 @@ export function LedgerWorkspaceClient({
               <Calendar className="h-3 w-3" />
               From
             </label>
-            <Input
+            <DatePicker
               id="ledger-from"
-              type="date"
+              size="sm"
               value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="h-9 rounded-xl bg-white text-sm"
+              onChange={(next) => {
+                setFromDate(next);
+                if (toDate && next && next > toDate) setToDate(next);
+              }}
             />
           </div>
 
-          <div className="@[960px]/main:col-span-2">
+          <div className="min-w-0">
             <label
               htmlFor="ledger-to"
               className="mb-1 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500"
@@ -268,16 +269,17 @@ export function LedgerWorkspaceClient({
               <Calendar className="h-3 w-3" />
               To
             </label>
-            <Input
+            <DatePicker
               id="ledger-to"
-              type="date"
+              size="sm"
+              align="end"
               value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              className="h-9 rounded-xl bg-white text-sm"
+              min={fromDate || undefined}
+              onChange={setToDate}
             />
           </div>
 
-          <div className="flex items-center gap-2 @[960px]/main:col-span-3 @[960px]/main:justify-end">
+          <div className="flex items-center gap-2 sm:col-span-2 @[960px]/main:col-span-1 @[960px]/main:justify-end">
             <Button type="submit" size="sm" className="h-9 rounded-xl px-4">
               Apply
             </Button>

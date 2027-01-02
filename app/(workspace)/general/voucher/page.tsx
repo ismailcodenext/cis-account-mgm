@@ -13,8 +13,15 @@ export const metadata: Metadata = {
   title: "CIS Central Vouchers",
 };
 
-export default async function GeneralVoucherPage() {
-  const { auth, workspace } = await requireProjectAccess("general");
+export default async function GeneralVoucherPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ saved?: string; notice?: string }>;
+}) {
+  const [{ auth, workspace }, resolvedSearchParams] = await Promise.all([
+    requireProjectAccess("general"),
+    searchParams,
+  ]);
   await requireAnyPermission([
     "voucher.view",
     "accounts.voucher.create",
@@ -22,6 +29,15 @@ export default async function GeneralVoucherPage() {
   ]);
 
   const data = await getWorkspaceVouchersData(workspace.id);
+
+  const initialNotice = resolvedSearchParams.saved
+    ? { type: "success" as const, text: resolvedSearchParams.saved }
+    : resolvedSearchParams.notice === "locked"
+      ? {
+          type: "error" as const,
+          text: "Only Draft or Rejected vouchers can be edited.",
+        }
+      : null;
 
   return (
     <VoucherWorkspaceClient
@@ -33,8 +49,7 @@ export default async function GeneralVoucherPage() {
         isGeneral: true,
       }}
       vouchers={data.vouchers}
-      accountHeads={data.accountHeads}
-      treasuryAccounts={data.treasuryAccounts}
+      initialNotice={initialNotice}
       currentUserId={auth.user.id}
       isAdmin={auth.user.role.slug === "admin"}
       canCreate={hasAnyPermission(auth, [

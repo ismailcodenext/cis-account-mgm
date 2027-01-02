@@ -154,6 +154,7 @@ function persistLastWorkspaceCookie(slug: string) {
 
 function isDirectLinkActive(href: string, pathname: string): boolean {
   if (href.includes("#")) return false;
+  if (href.endsWith("/voucher") && pathname.startsWith(`${href}/`)) return true;
   return pathname === href;
 }
 

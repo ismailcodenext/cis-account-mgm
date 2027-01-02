@@ -18,6 +18,7 @@ import {
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogBody,
@@ -194,10 +195,6 @@ export function CreateLoanModal({
       <DialogContent className="sm:max-w-[660px]">
         <DialogHeader icon={<HandCoins className="h-4 w-4" />}>
           <DialogTitle>Record Bank / Institutional Loan (Liability)</DialogTitle>
-          <DialogDescription>
-            Records proceeds strictly as Balance Sheet Liability (RV: Dr
-            Treasury, Cr 2010 Bank Loan Payable — never included in Income).
-          </DialogDescription>
         </DialogHeader>
 
         <form
@@ -220,13 +217,14 @@ export function CreateLoanModal({
                 >
                   Drawdown Date *
                 </Label>
-                <Input
+                <DatePicker
                   id="loan-date"
-                  type="date"
+                  size="sm"
                   value={loanDate}
-                  onChange={(e) => setLoanDate(e.target.value)}
+                  onChange={setLoanDate}
                   disabled={isPending}
-                  className={FIELD_CLASS}
+                  required
+                  className="rounded-lg text-sm"
                 />
               </div>
 
@@ -673,16 +671,17 @@ export function RepayLoanModal({
                 >
                   Payment Date *
                 </Label>
-                <Input
+                <DatePicker
                   id="rep-date"
-                  type="date"
+                  size="sm"
                   value={repaymentDate}
-                  onChange={(e) => {
-                    setRepaymentDate(e.target.value);
-                    if (!chequeNo) setChequeDate(e.target.value);
+                  onChange={(next) => {
+                    setRepaymentDate(next);
+                    if (!chequeNo) setChequeDate(next);
                   }}
                   disabled={isPending}
-                  className={FIELD_CLASS}
+                  required
+                  className="rounded-lg text-sm"
                 />
               </div>
 
@@ -889,13 +888,15 @@ export function RepayLoanModal({
                     >
                       Cheque Date
                     </Label>
-                    <Input
+                    <DatePicker
                       id="rep-chq-date"
-                      type="date"
+                      size="sm"
+                      align="end"
                       value={chequeDate}
-                      onChange={(e) => setChequeDate(e.target.value)}
+                      onChange={setChequeDate}
                       disabled={isPending || !chequeNo.trim()}
-                      className={FIELD_CLASS}
+                      clearable
+                      className="rounded-lg text-sm"
                     />
                   </div>
                 </div>

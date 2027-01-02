@@ -34,7 +34,6 @@ import {
   Dialog,
   DialogBody,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -458,7 +457,6 @@ export function ChartOfAccountsClient({
     <div className="space-y-5 animate-fade-up min-w-0">
       <PageHeader
         title="Chart of Accounts"
-        description={`Double-entry ledger account heads isolated under ${workspace.isGeneral ? "CIS Central Workspace" : workspace.name}.`}
         badge={`${heads.length} Heads`}
         badgeVariant="blue"
         actions={
@@ -645,10 +643,6 @@ export function ChartOfAccountsClient({
             <DialogTitle>
               {editingHead ? `Edit Account Head — ${editingHead.code}` : "Add Account Head"}
             </DialogTitle>
-            <DialogDescription>
-              Configure double-entry ledger classification and opening balance for{" "}
-              {workspace.isGeneral ? "CIS Central" : workspace.name}.
-            </DialogDescription>
           </DialogHeader>
 
           <form

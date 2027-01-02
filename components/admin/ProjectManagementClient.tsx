@@ -251,7 +251,6 @@ export function ProjectManagementClient({
     <div className="space-y-5 animate-fade-up min-w-0">
       <PageHeader
         title="Projects & Workspaces"
-        description="Manage CIS central and donor project workspaces with isolated Chart of Accounts and Treasury channels."
         badge={`${projects.length} Workspaces`}
         badgeVariant="blue"
         actions={

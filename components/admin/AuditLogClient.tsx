@@ -7,7 +7,7 @@ import { DataTable } from "@/components/shared/DataTable";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Select,
   SelectContent,
@@ -197,7 +197,6 @@ export function AuditLogClient({ logs }: { logs: SerializedAuditLogRow[] }) {
     <div>
       <PageHeader
         title="Security & Audit Logs"
-        description="Immutable read-only trail of authentication events, user provisioning, role permission updates, and workspace access changes."
         badge="Read-Only · Immutable Trail"
         badgeVariant="indigo"
       />
@@ -262,26 +261,43 @@ export function AuditLogClient({ logs }: { logs: SerializedAuditLogRow[] }) {
             </Select>
           </div>
 
-          <div className="space-y-1">
-            <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <div className="space-y-1 min-w-0">
+            <label
+              htmlFor="audit-from-date"
+              className="text-[11px] font-semibold uppercase tracking-wider text-slate-500"
+            >
               From Date
             </label>
-            <Input
-              type="date"
+            <DatePicker
+              id="audit-from-date"
+              size="sm"
+              clearable
+              placeholder="From date"
               value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
+              onChange={(next) => {
+                setDateFrom(next);
+                if (dateTo && next && next > dateTo) setDateTo(next);
+              }}
             />
           </div>
 
-          <div className="space-y-1">
-            <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <div className="space-y-1 min-w-0">
+            <label
+              htmlFor="audit-to-date"
+              className="text-[11px] font-semibold uppercase tracking-wider text-slate-500"
+            >
               To Date
             </label>
             <div className="flex items-center gap-2">
-              <Input
-                type="date"
+              <DatePicker
+                id="audit-to-date"
+                size="sm"
+                clearable
+                align="end"
+                placeholder="To date"
                 value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
+                min={dateFrom || undefined}
+                onChange={setDateTo}
               />
               {hasActiveFilters && (
                 <Button
@@ -289,6 +305,7 @@ export function AuditLogClient({ logs }: { logs: SerializedAuditLogRow[] }) {
                   variant="outline"
                   title="Reset filters"
                   onClick={resetFilters}
+                  className="shrink-0"
                 >
                   <RotateCcw className="h-4 w-4" />
                 </Button>

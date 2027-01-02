@@ -201,7 +201,6 @@ export function ProfileClient({
     <div>
       <PageHeader
         title="Profile & Active Sessions"
-        description="Review your CIS workspace access, rotate your password, and manage live database-backed sessions."
         badge={user.roleName}
         badgeVariant="default"
       />
@@ -225,9 +224,6 @@ export function ProfileClient({
           <Card>
             <CardHeader>
               <CardTitle>Identity &amp; Workspace Scope</CardTitle>
-              <CardDescription>
-                Server-verified account profile &amp; workspace scope
-              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
               <div className="grid grid-cols-2 gap-3 text-xs">

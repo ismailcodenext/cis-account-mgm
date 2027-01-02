@@ -202,10 +202,6 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
             <h1 className="font-heading text-2xl sm:text-[28px] font-bold tracking-tight text-white">
               {workspace.name}
             </h1>
-            <p className="max-w-2xl text-sm text-sky-100/85">
-              {workspace.description ??
-                `Dedicated fund accounting and payroll workspace for ${summary.donor}.`}
-            </p>
           </div>
 
           <div className="shrink-0 rounded-2xl border border-white/30 bg-white/[0.15] px-5 py-4 ring-1 ring-inset ring-white/20 backdrop-blur-md">
@@ -318,16 +314,10 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
       {/* Charts + Expense Breakdown */}
       <div className="grid grid-cols-1 gap-5 @[1080px]/main:grid-cols-12">
         <GlassSpotlightCard className="@[1080px]/main:col-span-7 p-5 sm:p-6 min-w-0" hoverLift={false}>
-          <div className="mb-4 flex items-start justify-between gap-3">
-            <div>
-              <h2 className="font-heading text-base font-bold tracking-tight text-slate-950">
-                6-Month Fund Receipt vs Expenditure Trend
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Monthly inflow &amp; disbursement trajectory for{" "}
-                {workspace.code.replace(/_/g, " ")}
-              </p>
-            </div>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="font-heading text-base font-bold tracking-tight text-slate-950">
+              6-Month Fund Receipt vs Expenditure Trend
+            </h2>
             <Badge variant="blue" className="shrink-0">
               BDT (৳)
             </Badge>
@@ -340,9 +330,6 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
             <h2 className="font-heading text-base font-bold tracking-tight text-slate-950">
               Expenditure by Budget Head
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Cumulative FY 2026–27 utilization breakdown
-            </p>
           </div>
           <div className="space-y-4">
             {summary.expenseBreakdown.length > 0 ? (
@@ -383,14 +370,9 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
       <div className="grid grid-cols-1 gap-5 @[1080px]/main:grid-cols-12">
         <GlassSpotlightCard className="@[1080px]/main:col-span-5 p-5 sm:p-6 min-w-0" hoverLift={false}>
           <div className="mb-4 flex items-center justify-between gap-2">
-            <div>
-              <h2 className="font-heading text-base font-bold tracking-tight text-slate-950">
-                Assigned Field Centers
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Cost centers mapped under {workspace.name}
-              </p>
-            </div>
+            <h2 className="font-heading text-base font-bold tracking-tight text-slate-950">
+              Assigned Field Centers
+            </h2>
             <Badge variant="emerald">Active Directory</Badge>
           </div>
 
@@ -438,10 +420,6 @@ export default async function ProjectOverviewPage({ params }: ProjectPageProps) 
             <h2 className="font-heading text-base font-bold tracking-tight text-slate-950">
               Project Accounting &amp; Payroll Modules
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Jump directly to any authorized module inside{" "}
-              {workspace.code.replace(/_/g, " ")}
-            </p>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

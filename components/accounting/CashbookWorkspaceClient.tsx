@@ -20,7 +20,7 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Table,
   TableBody,
@@ -114,7 +114,6 @@ export function CashbookWorkspaceClient({
     <div className="space-y-5 animate-fade-up min-w-0">
       <PageHeader
         title={`${workspace.isGeneral ? "CIS Central" : workspace.code.replace(/_/g, " ")} T-Format Cashbook`}
-        description="Live multi-channel Cash, Bank, and MFS receipt & payment register compiled strictly from Approved vouchers."
         badge={`${report.fromYmd} → ${report.toYmd}`}
         badgeVariant="blue"
         actions={
@@ -142,12 +141,14 @@ export function CashbookWorkspaceClient({
                 <Calendar className="h-3 w-3" />
                 From Date
               </label>
-              <Input
+              <DatePicker
                 id="cb-from"
-                type="date"
+                size="sm"
                 value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-                className="h-9 rounded-xl bg-white text-sm"
+                onChange={(next) => {
+                  setFromDate(next);
+                  if (toDate && next && next > toDate) setToDate(next);
+                }}
               />
             </div>
             <div>
@@ -158,12 +159,13 @@ export function CashbookWorkspaceClient({
                 <Calendar className="h-3 w-3" />
                 To Date
               </label>
-              <Input
+              <DatePicker
                 id="cb-to"
-                type="date"
+                size="sm"
+                align="end"
                 value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-                className="h-9 rounded-xl bg-white text-sm"
+                min={fromDate || undefined}
+                onChange={setToDate}
               />
             </div>
           </div>
@@ -260,14 +262,9 @@ export function CashbookWorkspaceClient({
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-600 text-white">
                 <ArrowDownLeft className="h-4 w-4" />
               </span>
-              <div>
-                <h2 className="font-heading text-sm font-bold text-emerald-950">
-                  Receive (+) — Debit Side
-                </h2>
-                <p className="text-[11px] text-emerald-800/80">
-                  Opening balances, RV receipts &amp; Contra inflows
-                </p>
-              </div>
+              <h2 className="font-heading text-sm font-bold text-emerald-950">
+                Receive (+) — Debit Side
+              </h2>
             </div>
             <Badge variant="emerald" className="font-tabular">
               {report.receiveRows.length} Entries
@@ -387,14 +384,9 @@ export function CashbookWorkspaceClient({
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-rose-600 text-white">
                 <ArrowUpRight className="h-4 w-4" />
               </span>
-              <div>
-                <h2 className="font-heading text-sm font-bold text-rose-950">
-                  Payment (−) — Credit Side
-                </h2>
-                <p className="text-[11px] text-rose-800/80">
-                  PV disbursements, Contra outflows &amp; Closing C/D
-                </p>
-              </div>
+              <h2 className="font-heading text-sm font-bold text-rose-950">
+                Payment (−) — Credit Side
+              </h2>
             </div>
             <Badge variant="red" className="font-tabular">
               {report.paymentRows.length} Entries

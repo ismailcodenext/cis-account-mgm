@@ -137,7 +137,6 @@ export function GeneralExpensesClient({
     <div className="animate-fade-up">
       <PageHeader
         title="General Administrative Expenses"
-        description="Central Head Office non-project administrative expenditure deducted in the consolidated General Variance calculation."
         badge={`Total: ${formatBDT(filteredTotal)}`}
         badgeVariant="amber"
         actions={

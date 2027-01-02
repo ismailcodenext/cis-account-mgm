@@ -31,7 +31,6 @@ import { Badge } from "@/components/ui/badge";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -162,7 +161,6 @@ export function RoleManagementClient({
     <div>
       <PageHeader
         title="Roles & Permissions"
-        description="Configure RBAC roles and granular Module × Action permission matrices across workspaces."
         badge="Role Governance"
         badgeVariant="emerald"
         actions={
@@ -271,20 +269,11 @@ export function RoleManagementClient({
           <Card>
             <CardHeader className="border-b border-slate-100">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <CardTitle>
-                    {mode === "create"
-                      ? "Create Custom RBAC Role"
-                      : `Configure Role: ${selectedRole?.name ?? ""}`}
-                  </CardTitle>
-                  <CardDescription className="mt-1">
-                    {mode === "create"
-                      ? "Define a tailored role for specialized CIS program or donor audit teams."
-                      : selectedRole?.isSystem
-                      ? "Canonical system role — protected from deletion; permissions can be governed carefully."
-                      : "Custom role — editable and deletable when no users are assigned."}
-                  </CardDescription>
-                </div>
+                <CardTitle>
+                  {mode === "create"
+                    ? "Create Custom RBAC Role"
+                    : `Configure Role: ${selectedRole?.name ?? ""}`}
+                </CardTitle>
 
                 {mode === "edit" &&
                   selectedRole &&

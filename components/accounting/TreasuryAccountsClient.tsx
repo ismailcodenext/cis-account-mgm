@@ -34,7 +34,6 @@ import {
   Dialog,
   DialogBody,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -392,7 +391,6 @@ export function TreasuryAccountsClient({
     <div className="space-y-5 animate-fade-up min-w-0">
       <PageHeader
         title="Treasury Accounts"
-        description={`Cash vaults, bank accounts, and mobile wallets (bKash, Nagad, Rocket) under ${workspace.isGeneral ? "CIS Central Workspace" : workspace.name}.`}
         badge={`${accounts.length} Channels`}
         badgeVariant="indigo"
         actions={
@@ -602,9 +600,6 @@ export function TreasuryAccountsClient({
                 ? `Edit Treasury Account — ${editingAccount.code}`
                 : "Add Treasury Account"}
             </DialogTitle>
-            <DialogDescription>
-              Configure Cash, Bank, or MFS wallet channel linked to a workspace ASSET ledger head.
-            </DialogDescription>
           </DialogHeader>
 
           <form

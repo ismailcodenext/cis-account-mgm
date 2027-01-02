@@ -10,10 +10,15 @@ export const dynamic = "force-dynamic";
 
 export default async function ProjectVoucherPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ projectSlug: string }>;
+  searchParams: Promise<{ saved?: string; notice?: string }>;
 }) {
-  const { projectSlug } = await params;
+  const [{ projectSlug }, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   const { auth, workspace } = await requireProjectAccess(projectSlug);
   await requireAnyPermission([
     "voucher.view",
@@ -22,6 +27,15 @@ export default async function ProjectVoucherPage({
   ]);
 
   const data = await getWorkspaceVouchersData(workspace.id);
+
+  const initialNotice = resolvedSearchParams.saved
+    ? { type: "success" as const, text: resolvedSearchParams.saved }
+    : resolvedSearchParams.notice === "locked"
+      ? {
+          type: "error" as const,
+          text: "Only Draft or Rejected vouchers can be edited.",
+        }
+      : null;
 
   return (
     <VoucherWorkspaceClient
@@ -33,8 +47,7 @@ export default async function ProjectVoucherPage({
         isGeneral: false,
       }}
       vouchers={data.vouchers}
-      accountHeads={data.accountHeads}
-      treasuryAccounts={data.treasuryAccounts}
+      initialNotice={initialNotice}
       currentUserId={auth.user.id}
       isAdmin={auth.user.role.slug === "admin"}
       canCreate={hasAnyPermission(auth, [

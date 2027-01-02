@@ -111,10 +111,6 @@ export function ProjectsDirectoryClient({
               {projects.length} Active Project{projects.length === 1 ? "" : "s"}
             </Badge>
           </div>
-          <p className="mt-1 text-xs sm:text-sm text-slate-600">
-            Compare project income and expenditure, monitor center budgets, and
-            enter any authorized isolated project workspace.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -205,15 +201,10 @@ export function ProjectsDirectoryClient({
               className="@[1220px]/main:col-span-5 p-5 sm:p-6 min-w-0"
               hoverLift={false}
             >
-              <div className="mb-4 flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h2 className="font-heading text-base font-bold tracking-tight text-slate-950">
-                    Project-Wise Income vs Expenditure
-                  </h2>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    Comparative BDT performance across authorized CIS programs
-                  </p>
-                </div>
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <h2 className="font-heading text-base font-bold tracking-tight text-slate-950">
+                  Project-Wise Income vs Expenditure
+                </h2>
                 <Badge variant="blue" className="shrink-0 whitespace-nowrap">
                   BDT (৳)
                 </Badge>
@@ -226,16 +217,10 @@ export function ProjectsDirectoryClient({
               className="@container/matrix @[1220px]/main:col-span-7 flex flex-col min-w-0"
               hoverLift={false}
             >
-              <div className="flex flex-wrap items-start justify-between gap-2.5 border-b border-slate-200/70 px-5 py-4 sm:px-6 sm:py-5">
-                <div className="min-w-0">
-                  <h2 className="font-heading text-base font-bold tracking-tight text-slate-950">
-                    Project Breakdown Matrix
-                  </h2>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    Select any project to enter its isolated accounts and
-                    payroll workspace
-                  </p>
-                </div>
+              <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200/70 px-5 py-4 sm:px-6 sm:py-5">
+                <h2 className="font-heading text-base font-bold tracking-tight text-slate-950">
+                  Project Breakdown Matrix
+                </h2>
                 <Badge
                   variant="secondary"
                   className="shrink-0 whitespace-nowrap"
@@ -497,14 +482,9 @@ export function ProjectsDirectoryClient({
 
           {/* Direct Workspace Quick-Launch Cards */}
           <section className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xs font-semibold uppercase tracking-widest text-slate-500">
-                Project Workspaces Quick Access
-              </h2>
-              <span className="text-xs text-slate-500">
-                Direct entry into isolated ledgers and payroll sheets
-              </span>
-            </div>
+            <h2 className="text-xs font-semibold uppercase tracking-widest text-slate-500">
+              Project Workspaces Quick Access
+            </h2>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 @[1120px]/main:grid-cols-3">
               {projects.map((proj) => {

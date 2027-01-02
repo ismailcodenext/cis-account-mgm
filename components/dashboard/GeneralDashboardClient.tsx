@@ -201,10 +201,6 @@ export function GeneralDashboardClient({
               CIS Central
             </Badge>
           </div>
-          <p className="mt-1 text-xs sm:text-sm text-slate-600">
-            Unified financial control across CIS Central administration,
-            staff payroll, provident fund, and consolidated project portfolios.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -241,41 +237,25 @@ export function GeneralDashboardClient({
 
       {/* SEGMENT 1: CIS Central (Placed BEFORE Projects — Salary, PF & Central Operations) */}
       <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <h2 className="text-xs font-semibold uppercase tracking-widest text-[#0B46B8]">
-              CIS Central
-            </h2>
-            <span className="text-xs text-slate-400">·</span>
-            <span className="text-xs font-medium text-slate-500">
-              Head Office Salary, Provident Fund &amp; Operations
-            </span>
-          </div>
-          <Badge variant="blue" className="text-[11px] whitespace-nowrap">
-            Head Office Control
-          </Badge>
-        </div>
+        <h2 className="text-xs font-semibold uppercase tracking-widest text-[#0B46B8]">
+          CIS Central
+        </h2>
 
         <div className="grid grid-cols-1 gap-4 @[820px]/main:grid-cols-2">
           {/* CIS Central Salary Card */}
           <GlassSpotlightCard className="p-5 sm:p-6 min-w-0">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#1668E8]/12 text-[#0B46B8] ring-1 ring-[#1668E8]/20">
                   <Users className="h-5 w-5" />
                 </span>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-heading text-base font-bold text-slate-950">
-                      Salary
-                    </h3>
-                    <Badge variant="blue" className="text-[10px]">
-                      {cisCentralSummary.centralActiveStaffCount} Active Staff
-                    </Badge>
-                  </div>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    CIS Central Staff &amp; Monthly Payroll Roster
-                  </p>
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <h3 className="font-heading text-base font-bold text-slate-950">
+                    Salary
+                  </h3>
+                  <Badge variant="blue" className="text-[10px]">
+                    {cisCentralSummary.centralActiveStaffCount} Active Staff
+                  </Badge>
                 </div>
               </div>
               {canViewPayroll && (
@@ -333,23 +313,18 @@ export function GeneralDashboardClient({
 
           {/* CIS Central PF (Provident Fund) Card */}
           <GlassSpotlightCard className="p-5 sm:p-6 min-w-0">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/12 text-indigo-700 ring-1 ring-indigo-500/20">
                   <PiggyBank className="h-5 w-5" />
                 </span>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-heading text-base font-bold text-slate-950">
-                      PF (Provident Fund)
-                    </h3>
-                    <Badge variant="indigo" className="text-[10px]">
-                      {cisCentralSummary.pfEnrolledStaffCount} Enrolled Staff
-                    </Badge>
-                  </div>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    Consolidated Employee-Only PF Liability (GL 2020)
-                  </p>
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <h3 className="font-heading text-base font-bold text-slate-950">
+                    PF (Provident Fund)
+                  </h3>
+                  <Badge variant="indigo" className="text-[10px]">
+                    {cisCentralSummary.pfEnrolledStaffCount} Enrolled Staff
+                  </Badge>
                 </div>
               </div>
               {canViewPayroll && (
@@ -387,9 +362,8 @@ export function GeneralDashboardClient({
               </div>
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-              <span>Employee contribution only · Zero employer match</span>
-              {canViewPayroll && (
+            {canViewPayroll && (
+              <div className="mt-3 flex items-center justify-end text-xs">
                 <Link
                   href="/general/pf"
                   className="inline-flex items-center gap-1 font-semibold text-indigo-700 hover:underline"
@@ -397,8 +371,8 @@ export function GeneralDashboardClient({
                   Open Consolidated PF
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </Link>
-              )}
-            </div>
+              </div>
+            )}
           </GlassSpotlightCard>
         </div>
 
@@ -426,15 +400,9 @@ export function GeneralDashboardClient({
       {/* SEGMENT 2: Projects (Placed AFTER CIS Central — Aggregate Only, Clicks Through to /projects) */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <h2 className="text-xs font-semibold uppercase tracking-widest text-slate-500">
-              Projects
-            </h2>
-            <span className="text-xs text-slate-400">·</span>
-            <span className="text-xs font-medium text-slate-500">
-              Consolidated Portfolio Summary
-            </span>
-          </div>
+          <h2 className="text-xs font-semibold uppercase tracking-widest text-slate-500">
+            Projects
+          </h2>
           <span className="rounded-lg border border-white/80 bg-white/75 px-2.5 py-1 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200/70 backdrop-blur-sm whitespace-nowrap">
             FY 2026–27 YTD
           </span>
@@ -442,29 +410,22 @@ export function GeneralDashboardClient({
 
         <GlassSpotlightCard className="p-5 sm:p-6 min-w-0">
           <div className="flex flex-col gap-4 @[860px]/main:flex-row @[860px]/main:items-center @[860px]/main:justify-between">
-            <div className="flex items-start gap-3.5 min-w-0">
+            <div className="flex items-center gap-3.5 min-w-0">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#1668E8] to-[#06B6D4] text-white shadow-sm">
                 <FolderKanban className="h-5 w-5" />
               </span>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-heading text-lg font-bold tracking-tight text-slate-950">
-                    Active Projects Portfolio
-                  </h3>
-                  <Badge variant="emerald" className="text-[11px]">
-                    {cisCentralSummary.activeProjectsCount} Active Project
-                    {cisCentralSummary.activeProjectsCount === 1 ? "" : "s"}
-                  </Badge>
-                  <Badge variant="secondary" className="text-[11px]">
-                    {cisCentralSummary.totalProjectCenters} Field Center
-                    {cisCentralSummary.totalProjectCenters === 1 ? "" : "s"}
-                  </Badge>
-                </div>
-                <p className="mt-1 text-xs text-slate-600">
-                  Open the Projects Directory to view individual project
-                  comparison charts, breakdown matrices, and enter isolated
-                  project workspaces.
-                </p>
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <h3 className="font-heading text-lg font-bold tracking-tight text-slate-950">
+                  Active Projects Portfolio
+                </h3>
+                <Badge variant="emerald" className="text-[11px]">
+                  {cisCentralSummary.activeProjectsCount} Active Project
+                  {cisCentralSummary.activeProjectsCount === 1 ? "" : "s"}
+                </Badge>
+                <Badge variant="secondary" className="text-[11px]">
+                  {cisCentralSummary.totalProjectCenters} Field Center
+                  {cisCentralSummary.totalProjectCenters === 1 ? "" : "s"}
+                </Badge>
               </div>
             </div>
 
@@ -583,16 +544,10 @@ export function GeneralDashboardClient({
           className="@[1080px]/main:col-span-7 p-5 sm:p-6 scroll-mt-20 min-w-0"
           hoverLift={false}
         >
-          <div className="mb-4 sm:mb-5 flex flex-wrap items-start justify-between gap-2.5">
-            <div className="min-w-0">
-              <h3 className="font-heading text-base font-bold tracking-tight text-slate-950">
-                Multi-Channel Treasury &amp; Liquidity
-              </h3>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Consolidated pool across Cash in Hand, Banks, Mobile Wallets
-                (bKash / Nagad / Rocket), and Cash-in-Transit
-              </p>
-            </div>
+          <div className="mb-4 sm:mb-5 flex flex-wrap items-center justify-between gap-2.5">
+            <h3 className="font-heading text-base font-bold tracking-tight text-slate-950">
+              Multi-Channel Treasury &amp; Liquidity
+            </h3>
             <div className="rounded-xl border border-[#1668E8]/20 bg-[#1668E8]/[0.08] px-3 py-1.5 text-xs font-bold text-[#0B46B8] font-tabular whitespace-nowrap">
               Pool: {formatBDT(poolTotal)}
             </div>
@@ -650,14 +605,9 @@ export function GeneralDashboardClient({
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 ring-1 ring-amber-500/20">
                   <AlertTriangle className="h-4 w-4" />
                 </span>
-                <div className="min-w-0">
-                  <h3 className="font-heading text-base font-bold tracking-tight text-slate-950">
-                    Pending Cheque Alerts
-                  </h3>
-                  <p className="text-xs text-slate-600">
-                    Issued cheques awaiting bank encashment (&gt; 3 days)
-                  </p>
-                </div>
+                <h3 className="font-heading text-base font-bold tracking-tight text-slate-950 truncate">
+                  Pending Cheque Alerts
+                </h3>
               </div>
               <Badge variant="red" className="shrink-0 whitespace-nowrap">
                 {overdueChequesCount} Overdue &gt;3d
@@ -739,22 +689,13 @@ export function GeneralDashboardClient({
         {/* General Administrative Expenses */}
         <GlassSpotlightCard className="min-w-0" hoverLift={false}>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 px-5 py-4 sm:px-6 sm:py-5">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-heading text-base font-bold tracking-tight text-slate-950">
-                  General Administrative Expenses
-                </h3>
-                <Badge
-                  variant="amber"
-                  className="font-tabular whitespace-nowrap"
-                >
-                  {formatBDT(metrics.generalAdminExpenses)}
-                </Badge>
-              </div>
-              <p className="mt-0.5 text-xs text-slate-500">
-                CIS Central overheads, utilities, stationery &amp; central admin
-                payroll
-              </p>
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <h3 className="font-heading text-base font-bold tracking-tight text-slate-950">
+                General Administrative Expenses
+              </h3>
+              <Badge variant="amber" className="font-tabular whitespace-nowrap">
+                {formatBDT(metrics.generalAdminExpenses)}
+              </Badge>
             </div>
             <Button
               size="sm"
@@ -871,14 +812,9 @@ export function GeneralDashboardClient({
         {/* CIS Central Treasury Register (CIS Central Accounts Only — Zero Project Name Leaks) */}
         <GlassSpotlightCard className="min-w-0" hoverLift={false}>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 px-5 py-4 sm:px-6 sm:py-5">
-            <div className="min-w-0">
-              <h3 className="font-heading text-base font-bold tracking-tight text-slate-950">
-                CIS Central Treasury Register
-              </h3>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Head Office cash vaults, bank accounts, and MFS wallets
-              </p>
-            </div>
+            <h3 className="font-heading text-base font-bold tracking-tight text-slate-950">
+              CIS Central Treasury Register
+            </h3>
             <Button
               size="sm"
               variant="outline"

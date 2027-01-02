@@ -6,6 +6,7 @@ import { AlertCircle, Loader2, PiggyBank } from "lucide-react";
 import { recordPfWithdrawalAction } from "@/actions/pf.actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogBody,
@@ -192,16 +193,6 @@ export function PfWithdrawalModal({
               </div>
             )}
 
-            <div className="rounded-xl border border-indigo-200/75 bg-indigo-50/45 px-3.5 py-2.5 text-xs text-indigo-950">
-              Posts an Approved <strong>PV</strong> inside{" "}
-              <strong>{member.projectLabel}</strong> (Dr{" "}
-              <span className="font-mono font-semibold">
-                2020 Provident Fund Payable
-              </span>
-              , Cr selected {member.projectLabel} Treasury) so workspace Trial
-              Balances remain strictly balanced.
-            </div>
-
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-w-0">
               <div className="min-w-0 w-full">
                 <Label
@@ -210,16 +201,17 @@ export function PfWithdrawalModal({
                 >
                   Settlement Date *
                 </Label>
-                <Input
+                <DatePicker
                   id="pf-w-date"
-                  type="date"
+                  size="sm"
                   value={withdrawalDate}
-                  onChange={(e) => {
-                    setWithdrawalDate(e.target.value);
-                    if (!chequeNo) setChequeDate(e.target.value);
+                  onChange={(next) => {
+                    setWithdrawalDate(next);
+                    if (!chequeNo) setChequeDate(next);
                   }}
                   disabled={isPending}
-                  className={FIELD_CLASS}
+                  required
+                  className="rounded-lg text-sm"
                 />
               </div>
 
@@ -380,13 +372,15 @@ export function PfWithdrawalModal({
                     >
                       Cheque Date
                     </Label>
-                    <Input
+                    <DatePicker
                       id="pf-chq-date"
-                      type="date"
+                      size="sm"
+                      align="end"
                       value={chequeDate}
-                      onChange={(e) => setChequeDate(e.target.value)}
+                      onChange={setChequeDate}
                       disabled={isPending || !chequeNo.trim()}
-                      className={FIELD_CLASS}
+                      clearable
+                      className="rounded-lg text-sm"
                     />
                   </div>
                 </div>

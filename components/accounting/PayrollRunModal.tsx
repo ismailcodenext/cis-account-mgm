@@ -24,6 +24,7 @@ import {
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DatePicker, MonthPicker } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogBody,
@@ -129,12 +130,10 @@ export function GeneratePayrollRunModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[460px]">
         <DialogHeader icon={<Calendar className="h-4 w-4" />}>
-          <DialogTitle>Generate Monthly Payroll Run</DialogTitle>
-          <DialogDescription>
-            Creates a Draft payroll sheet for{" "}
-            {workspace.isGeneral ? "CIS Central" : workspace.name} from all
-            active staff profiles.
-          </DialogDescription>
+          <DialogTitle>
+            Generate Monthly Payroll Run ·{" "}
+            {workspace.isGeneral ? "CIS Central" : workspace.name}
+          </DialogTitle>
         </DialogHeader>
 
         <form
@@ -156,13 +155,14 @@ export function GeneratePayrollRunModal({
               >
                 Payroll Month (YYYY-MM) *
               </Label>
-              <Input
+              <MonthPicker
                 id="payroll-month"
-                type="month"
+                size="sm"
                 value={payrollMonth}
-                onChange={(e) => setPayrollMonth(e.target.value)}
+                onChange={setPayrollMonth}
                 disabled={isPending}
-                className={FIELD_CLASS}
+                required
+                className="rounded-lg text-sm"
               />
             </div>
 
@@ -179,10 +179,6 @@ export function GeneratePayrollRunModal({
                   {formatBDT(monthlyBaselineNet, { showDecimals: true })}
                 </span>
               </div>
-              <p className="border-t border-slate-200/70 pt-1.5 text-[11px] text-slate-500">
-                Employee-Only PF deductions are calculated from each active
-                staff profile and can be adjusted while in Draft status.
-              </p>
             </div>
           </DialogBody>
 
@@ -706,16 +702,17 @@ export function PayrollRunDetailModal({
                   >
                     Payment Date *
                   </Label>
-                  <Input
+                  <DatePicker
                     id="pay-disb-date"
-                    type="date"
+                    size="sm"
                     value={disburseDate}
-                    onChange={(e) => {
-                      setDisburseDate(e.target.value);
-                      if (!chequeNo) setChequeDate(e.target.value);
+                    onChange={(next) => {
+                      setDisburseDate(next);
+                      if (!chequeNo) setChequeDate(next);
                     }}
                     disabled={isPending}
-                    className={FIELD_CLASS}
+                    required
+                    className="rounded-lg text-sm"
                   />
                 </div>
 
@@ -848,13 +845,15 @@ export function PayrollRunDetailModal({
                     >
                       Cheque Date
                     </Label>
-                    <Input
+                    <DatePicker
                       id="pay-chq-date"
-                      type="date"
+                      size="sm"
+                      align="end"
                       value={chequeDate}
-                      onChange={(e) => setChequeDate(e.target.value)}
+                      onChange={setChequeDate}
                       disabled={isPending || !chequeNo.trim()}
-                      className={FIELD_CLASS}
+                      clearable
+                      className="rounded-lg text-sm"
                     />
                   </div>
                 </div>

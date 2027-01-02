@@ -19,6 +19,7 @@ import {
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogBody,
@@ -206,11 +207,7 @@ export function IssueAdvanceModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[620px]">
         <DialogHeader icon={<Wallet className="h-4 w-4" />}>
-          <DialogTitle>Issue GENERAL Advance (PV)</DialogTitle>
-          <DialogDescription>
-            Disburse staff or vendor advance. Automatically posts an Approved PV
-            voucher (Dr 1100 Advance Receivable, Cr Treasury).
-          </DialogDescription>
+          <DialogTitle>Issue CIS Central Advance (PV)</DialogTitle>
         </DialogHeader>
 
         <form
@@ -233,16 +230,17 @@ export function IssueAdvanceModal({
                 >
                   Date *
                 </Label>
-                <Input
+                <DatePicker
                   id="adv-date"
-                  type="date"
+                  size="sm"
                   value={advanceDate}
-                  onChange={(e) => {
-                    setAdvanceDate(e.target.value);
-                    if (!chequeNo) setChequeDate(e.target.value);
+                  onChange={(next) => {
+                    setAdvanceDate(next);
+                    if (!chequeNo) setChequeDate(next);
                   }}
                   disabled={isPending}
-                  className={FIELD_CLASS}
+                  required
+                  className="rounded-lg text-sm"
                 />
               </div>
 
@@ -429,13 +427,15 @@ export function IssueAdvanceModal({
                     >
                       Cheque Date
                     </Label>
-                    <Input
+                    <DatePicker
                       id="adv-chq-date"
-                      type="date"
+                      size="sm"
+                      align="end"
                       value={chequeDate}
-                      onChange={(e) => setChequeDate(e.target.value)}
+                      onChange={setChequeDate}
                       disabled={isPending || !chequeNo.trim()}
-                      className={FIELD_CLASS}
+                      clearable
+                      className="rounded-lg text-sm"
                     />
                   </div>
                 </div>
@@ -630,42 +630,32 @@ export function AdjustAdvanceModal({
                 type="button"
                 disabled={isPending}
                 onClick={() => setSettlementMode("EXPENSE_SETTLEMENT")}
-                className={`flex min-w-0 w-full items-start gap-2.5 rounded-xl border p-3 text-left transition-all cursor-pointer ${
+                className={`flex min-w-0 w-full items-center gap-2.5 rounded-xl border p-3 text-left transition-all cursor-pointer ${
                   settlementMode === "EXPENSE_SETTLEMENT"
                     ? "border-[#1668E8] bg-[#1668E8]/[0.08] ring-2 ring-[#1668E8]/20"
                     : "border-slate-200 bg-white hover:bg-slate-50"
                 }`}
               >
-                <FileSpreadsheet className="mt-0.5 h-4 w-4 shrink-0 text-[#1668E8]" />
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-900">
-                    Expense Bill Settlement (JV)
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    Dr Expense Head, Cr 1100 Advance Receivable
-                  </p>
-                </div>
+                <FileSpreadsheet className="h-4 w-4 shrink-0 text-[#1668E8]" />
+                <p className="text-xs font-bold text-slate-900 truncate">
+                  Expense Bill Settlement (JV)
+                </p>
               </button>
 
               <button
                 type="button"
                 disabled={isPending}
                 onClick={() => setSettlementMode("CASH_REFUND")}
-                className={`flex min-w-0 w-full items-start gap-2.5 rounded-xl border p-3 text-left transition-all cursor-pointer ${
+                className={`flex min-w-0 w-full items-center gap-2.5 rounded-xl border p-3 text-left transition-all cursor-pointer ${
                   settlementMode === "CASH_REFUND"
                     ? "border-emerald-600 bg-emerald-50/80 ring-2 ring-emerald-500/20"
                     : "border-slate-200 bg-white hover:bg-slate-50"
                 }`}
               >
-                <ArrowDownLeft className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-900">
-                    Unspent Cash / Bank Refund (RV)
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    Dr Cash/Bank/MFS, Cr 1100 Advance Receivable
-                  </p>
-                </div>
+                <ArrowDownLeft className="h-4 w-4 shrink-0 text-emerald-600" />
+                <p className="text-xs font-bold text-slate-900 truncate">
+                  Unspent Cash / Bank Refund (RV)
+                </p>
               </button>
             </div>
 
@@ -677,13 +667,14 @@ export function AdjustAdvanceModal({
                 >
                   Adjustment Date *
                 </Label>
-                <Input
+                <DatePicker
                   id="adj-date"
-                  type="date"
+                  size="sm"
                   value={adjustmentDate}
-                  onChange={(e) => setAdjustmentDate(e.target.value)}
+                  onChange={setAdjustmentDate}
                   disabled={isPending}
-                  className={FIELD_CLASS}
+                  required
+                  className="rounded-lg text-sm"
                 />
               </div>
 

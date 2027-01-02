@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -16,11 +17,6 @@ import {
   Trash2,
 } from "lucide-react";
 import { deleteDraftVoucherAction } from "@/actions/voucher.actions";
-import {
-  VoucherFormModal,
-  type VoucherAccountHeadOption,
-  type VoucherTreasuryOption,
-} from "@/components/accounting/VoucherFormModal";
 import { VoucherDetailModal } from "@/components/accounting/VoucherDetailModal";
 import { GlassSpotlightCard } from "@/components/dashboard/GlassSpotlightCard";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -53,8 +49,10 @@ interface VoucherWorkspaceClientProps {
     isGeneral: boolean;
   };
   vouchers: SerializedVoucherRow[];
-  accountHeads: VoucherAccountHeadOption[];
-  treasuryAccounts: VoucherTreasuryOption[];
+  initialNotice?: {
+    type: "success" | "error";
+    text: string;
+  } | null;
   currentUserId: string;
   isAdmin: boolean;
   canCreate: boolean;
@@ -92,8 +90,7 @@ const CHANNEL_DISPLAY: Record<PaymentChannelType, string> = {
 export function VoucherWorkspaceClient({
   workspace,
   vouchers,
-  accountHeads,
-  treasuryAccounts,
+  initialNotice = null,
   currentUserId,
   isAdmin,
   canCreate,
@@ -105,6 +102,10 @@ export function VoucherWorkspaceClient({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
+  const basePath = workspace.isGeneral
+    ? "/general"
+    : `/projects/${workspace.slug}`;
+
   const [modeFilter, setModeFilter] = useState<"ALL" | VoucherModeType>("ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | VoucherStatusType>(
     "ALL"
@@ -113,9 +114,6 @@ export function VoucherWorkspaceClient({
     "ALL" | PaymentChannelType
   >("ALL");
 
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingVoucher, setEditingVoucher] =
-    useState<SerializedVoucherRow | null>(null);
   const [selectedVoucherId, setSelectedVoucherId] = useState<string | null>(
     null
   );
@@ -124,7 +122,16 @@ export function VoucherWorkspaceClient({
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
-  } | null>(null);
+  } | null>(initialNotice);
+
+  useEffect(() => {
+    if (!initialNotice) return;
+    setFeedback(initialNotice);
+    const cleanUrl = `${basePath}/voucher`;
+    if (typeof window !== "undefined" && window.location.search) {
+      window.history.replaceState(null, "", cleanUrl);
+    }
+  }, [initialNotice, basePath]);
 
   const selectedVoucher = useMemo(
     () => vouchers.find((v) => v.id === selectedVoucherId) ?? null,
@@ -310,10 +317,9 @@ export function VoucherWorkspaceClient({
                     size="sm"
                     variant="ghost"
                     className="h-8 px-2 text-slate-600"
-                    onClick={() => {
-                      setEditingVoucher(item);
-                      setFormOpen(true);
-                    }}
+                    onClick={() =>
+                      router.push(`${basePath}/voucher/${item.id}/edit`)
+                    }
                     title="Edit Voucher"
                   >
                     <Pencil className="h-3.5 w-3.5" />
@@ -334,27 +340,22 @@ export function VoucherWorkspaceClient({
         },
       },
     ],
-    [canCreate]
+    [canCreate, basePath, router]
   );
 
   return (
     <div className="space-y-5 animate-fade-up min-w-0">
       <PageHeader
         title={`${workspace.isGeneral ? "CIS Central" : workspace.code.replace(/_/g, " ")} Vouchers`}
-        description={`Double-entry Receipt (RV+), Payment (PV−), Contra (CV), and Journal (JV) register with Maker-Checker control and bank cheque tracking.`}
         badge={`${vouchers.length} Vouchers`}
         badgeVariant="blue"
         actions={
           canCreate ? (
-            <Button
-              onClick={() => {
-                setEditingVoucher(null);
-                setFormOpen(true);
-              }}
-              className="rounded-xl"
-            >
-              <Plus className="h-4 w-4" />
-              New Voucher
+            <Button asChild className="rounded-xl">
+              <Link href={`${basePath}/voucher/new`}>
+                <Plus className="h-4 w-4" />
+                New Voucher
+              </Link>
             </Button>
           ) : undefined
         }
@@ -573,10 +574,9 @@ export function VoucherWorkspaceClient({
                     size="sm"
                     variant="outline"
                     className="h-8"
-                    onClick={() => {
-                      setEditingVoucher(item);
-                      setFormOpen(true);
-                    }}
+                    onClick={() =>
+                      router.push(`${basePath}/voucher/${item.id}/edit`)
+                    }
                   >
                     <Pencil className="h-3.5 w-3.5" />
                     Edit
@@ -597,17 +597,6 @@ export function VoucherWorkspaceClient({
         }}
       />
 
-      {/* Create / Edit Voucher Modal */}
-      <VoucherFormModal
-        open={formOpen}
-        onOpenChange={setFormOpen}
-        workspace={workspace}
-        accountHeads={accountHeads}
-        treasuryAccounts={treasuryAccounts}
-        editingVoucher={editingVoucher}
-        onSaved={handleSuccess}
-      />
-
       {/* Detail / Approval / Cheque Lifecycle Modal */}
       <VoucherDetailModal
         voucher={selectedVoucher}
@@ -623,8 +612,7 @@ export function VoucherWorkspaceClient({
         canManageCheques={canManageCheques}
         canCancelCheques={canCancelCheques}
         onEditDraft={(v) => {
-          setEditingVoucher(v);
-          setFormOpen(true);
+          router.push(`${basePath}/voucher/${v.id}/edit`);
         }}
         onActionSuccess={handleSuccess}
       />

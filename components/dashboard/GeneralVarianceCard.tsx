@@ -1,4 +1,4 @@
-import { Equal, Minus, ShieldCheck, TrendingDown } from "lucide-react";
+import { Equal, Minus } from "lucide-react";
 import { formatBDT, toDecimal } from "@/lib/money";
 
 interface GeneralVarianceCardProps {
@@ -33,7 +33,6 @@ export function GeneralVarianceCard({
   generalVariance,
   activeProjectsCount = 0,
 }: GeneralVarianceCardProps) {
-  const isPositive = generalVariance >= 0;
   const projectSummaryLabel =
     activeProjectsCount > 0
       ? `Across ${activeProjectsCount} Active Project${activeProjectsCount === 1 ? "" : "s"} + CIS Central`
@@ -139,31 +138,11 @@ export function GeneralVarianceCard({
         </svg>
       </div>
 
-      {/* Top Row: Consolidated Net Position Header + Status Pill */}
-      <div className="relative z-10 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sky-200">
-            Consolidated Net Position
-          </p>
-          <h2 className="mt-1 font-heading text-xl sm:text-2xl font-bold tracking-tight text-white">
-            General Variance
-          </h2>
-        </div>
-
-        <span
-          className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold backdrop-blur-md whitespace-nowrap ${
-            isPositive
-              ? "border-emerald-300/40 bg-emerald-400/20 text-emerald-100"
-              : "border-rose-300/40 bg-rose-400/20 text-rose-100"
-          }`}
-        >
-          {isPositive ? (
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-200" />
-          ) : (
-            <TrendingDown className="h-3.5 w-3.5 text-rose-200" />
-          )}
-          {isPositive ? "Surplus Position" : "Deficit Position"}
-        </span>
+      {/* Top Row: Heading */}
+      <div className="relative z-10">
+        <h2 className="font-heading text-xl sm:text-2xl font-bold tracking-tight text-white">
+          General Variance
+        </h2>
       </div>
 
       {/* Container-Aware 3-Tile Glass Equation Strip */}

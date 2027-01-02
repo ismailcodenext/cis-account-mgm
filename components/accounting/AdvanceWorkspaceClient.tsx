@@ -218,7 +218,6 @@ export function AdvanceWorkspaceClient({
     <div className="space-y-5 animate-fade-up min-w-0">
       <PageHeader
         title="CIS Central Advances"
-        description="Centralized staff and vendor advance disbursements, bill adjustments (JV), and unspent refunds (RV) linked to GL 1100."
         badge="CIS Central"
         badgeVariant="blue"
         actions={

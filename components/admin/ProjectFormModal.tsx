@@ -14,7 +14,6 @@ import {
   Dialog,
   DialogBody,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -179,11 +178,6 @@ export function ProjectFormModal({
               ? `Edit Workspace — ${editingProject?.name}`
               : "Create Project Workspace"}
           </DialogTitle>
-          <DialogDescription>
-            {isEditing
-              ? "Update donor details, active centers count, and workspace metadata."
-              : "Provision a new isolated project workspace with starter Chart of Accounts and Treasury Accounts."}
-          </DialogDescription>
         </DialogHeader>
 
         <form
@@ -346,33 +340,28 @@ export function ProjectFormModal({
             )}
           </DialogBody>
 
-          <DialogFooter className="sm:justify-between">
-            <span className="hidden text-[11px] text-slate-400 sm:inline">
-              * Starter Chart of Accounts &amp; Treasury accounts are provisioned automatically.
-            </span>
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
-              <Button
-                type="button"
-                variant="outline"
-                className="h-9 px-4"
-                onClick={() => onOpenChange(false)}
-                disabled={isPending}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" className="h-9 px-4" disabled={isPending}>
-                {isPending ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Saving...
-                  </>
-                ) : isEditing ? (
-                  "Save Changes"
-                ) : (
-                  "Create Project"
-                )}
-              </Button>
-            </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9 px-4"
+              onClick={() => onOpenChange(false)}
+              disabled={isPending}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" className="h-9 px-4" disabled={isPending}>
+              {isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Saving...
+                </>
+              ) : isEditing ? (
+                "Save Changes"
+              ) : (
+                "Create Project"
+              )}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

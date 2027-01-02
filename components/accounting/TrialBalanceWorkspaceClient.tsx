@@ -20,7 +20,7 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Select,
   SelectContent,
@@ -196,7 +196,6 @@ export function TrialBalanceWorkspaceClient({
     <div className="space-y-5 animate-fade-up min-w-0">
       <PageHeader
         title={`${workspace.isGeneral ? "CIS Central" : workspace.code.replace(/_/g, " ")} Trial Balance`}
-        description="Real-time Debit and Credit schedule aggregated from opening balances and Approved double-entry vouchers."
         badge={report.isClosingBalanced ? "Balanced" : "Opening Diff"}
         badgeVariant={report.isClosingBalanced ? "emerald" : "amber"}
         actions={
@@ -270,12 +269,14 @@ export function TrialBalanceWorkspaceClient({
                 <Calendar className="h-3 w-3" />
                 From Date
               </label>
-              <Input
+              <DatePicker
                 id="tb-from"
-                type="date"
+                size="sm"
                 value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-                className="h-9 rounded-xl bg-white text-sm"
+                onChange={(next) => {
+                  setFromDate(next);
+                  if (toDate && next && next > toDate) setToDate(next);
+                }}
               />
             </div>
             <div>
@@ -286,12 +287,13 @@ export function TrialBalanceWorkspaceClient({
                 <Calendar className="h-3 w-3" />
                 To Date
               </label>
-              <Input
+              <DatePicker
                 id="tb-to"
-                type="date"
+                size="sm"
+                align="end"
                 value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-                className="h-9 rounded-xl bg-white text-sm"
+                min={fromDate || undefined}
+                onChange={setToDate}
               />
             </div>
           </div>

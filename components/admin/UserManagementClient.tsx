@@ -319,7 +319,6 @@ export function UserManagementClient({
     <div>
       <PageHeader
         title="User Management"
-        description="Create accounts, assign RBAC roles, enforce multi-project isolation, and instantly revoke active sessions."
         badge="Active Directory"
         badgeVariant="emerald"
         actions={

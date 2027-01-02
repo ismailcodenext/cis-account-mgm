@@ -85,10 +85,18 @@ export function FloatingQuickActions({
     const list: QuickActionItem[] = [];
 
     if (pathname.startsWith("/general")) {
-      if (
-        permSet.has("voucher.view") ||
-        permSet.has("accounts.voucher.create")
-      ) {
+      const canCreateVoucher =
+        permSet.has("accounts.voucher.create") ||
+        permSet.has("voucher.create");
+      if (canCreateVoucher) {
+        list.push({
+          id: "general-new-voucher",
+          label: "New Voucher",
+          href: "/general/voucher/new",
+          icon: FileSpreadsheet,
+          iconTone: "bg-[#1055D6]",
+        });
+      } else if (permSet.has("voucher.view")) {
         list.push({
           id: "general-voucher",
           label: "Vouchers",
@@ -196,10 +204,18 @@ export function FloatingQuickActions({
       );
 
       if (activeProject) {
-        if (
-          permSet.has("voucher.view") ||
-          permSet.has("accounts.voucher.create")
-        ) {
+        const canCreateVoucher =
+          permSet.has("accounts.voucher.create") ||
+          permSet.has("voucher.create");
+        if (canCreateVoucher) {
+          list.push({
+            id: "project-new-voucher",
+            label: "New Voucher",
+            href: `/projects/${activeProject.slug}/voucher/new`,
+            icon: FileSpreadsheet,
+            iconTone: "bg-[#1055D6]",
+          });
+        } else if (permSet.has("voucher.view")) {
           list.push({
             id: "project-voucher",
             label: "Vouchers",
@@ -332,6 +348,15 @@ export function FloatingQuickActions({
 
     return list.slice(0, 5);
   }, [pathname, permissions, workspaces]);
+
+  const isVoucherEntryRoute =
+    /^\/(?:general|projects\/[^/]+)\/voucher\/(?:new|[^/]+\/edit)$/.test(
+      pathname
+    );
+
+  if (isVoucherEntryRoute) {
+    return null;
+  }
 
   return (
     <>

@@ -26,6 +26,7 @@ import {
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogBody,
@@ -386,13 +387,13 @@ export function VoucherDetailModal({
                       >
                         Bank Clearance Date
                       </Label>
-                      <Input
+                      <DatePicker
                         id="cheque-cleared-date"
-                        type="date"
+                        size="sm"
                         value={clearedDate}
-                        onChange={(e) => setClearedDate(e.target.value)}
+                        onChange={setClearedDate}
                         disabled={isPending}
-                        className="h-8 rounded-lg bg-white text-xs"
+                        className="h-8 rounded-lg"
                       />
                     </div>
                     <div>

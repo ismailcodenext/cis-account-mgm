@@ -9,11 +9,11 @@ import {
 } from "@/actions/payroll.actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogBody,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -193,10 +193,6 @@ export function StaffFormModal({
               ? `Edit Staff — ${editingStaff.employeeCode}`
               : `Add Staff Member · ${workspace.isGeneral ? "CIS Central" : workspace.code.replace(/_/g, " ")}`}
           </DialogTitle>
-          <DialogDescription>
-            Configure compensation baseline and payout channel. Employee codes
-            are globally unique across CIS workspaces.
-          </DialogDescription>
         </DialogHeader>
 
         <form
@@ -289,13 +285,15 @@ export function StaffFormModal({
                 >
                   Joining Date *
                 </Label>
-                <Input
+                <DatePicker
                   id="staff-join"
-                  type="date"
+                  size="sm"
+                  align="end"
                   value={joiningDate}
-                  onChange={(e) => setJoiningDate(e.target.value)}
+                  onChange={setJoiningDate}
                   disabled={isPending}
-                  className={FIELD_CLASS}
+                  required
+                  className="rounded-lg"
                 />
               </div>
             </div>
@@ -357,19 +355,13 @@ export function StaffFormModal({
             {/* Employee-Only Provident Fund (PF) Configuration */}
             <div className="space-y-3 rounded-xl border border-indigo-200/80 bg-indigo-50/45 p-3.5 min-w-0">
               <div className="flex items-center justify-between gap-3">
-                <div className="flex items-start gap-2 min-w-0">
-                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-700">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-700">
                     <PiggyBank className="h-3.5 w-3.5" />
                   </span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-slate-900">
-                      Enable Employee PF Deduction
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      Employee-only % of Basic Salary held in GL 2020 Provident
-                      Fund Payable (no employer match).
-                    </p>
-                  </div>
+                  <p className="text-xs font-semibold text-slate-900">
+                    Enable Employee PF Deduction
+                  </p>
                 </div>
                 <Switch
                   checked={pfEnabled}
@@ -476,15 +468,9 @@ export function StaffFormModal({
 
             {editingStaff && (
               <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5">
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-slate-800">
-                    Active on Payroll Roster
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    Inactive staff are excluded from future payroll runs while
-                    keeping historical pay sheets intact.
-                  </p>
-                </div>
+                <p className="text-xs font-semibold text-slate-800">
+                  Active on Payroll Roster
+                </p>
                 <Switch
                   checked={isActive}
                   onCheckedChange={setIsActive}

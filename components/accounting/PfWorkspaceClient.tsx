@@ -337,7 +337,6 @@ export function PfWorkspaceClient({
     <div className="space-y-5 animate-fade-up min-w-0">
       <PageHeader
         title="Provident Fund (PF)"
-        description="Unified employee-only Provident Fund ledger across CIS Central and active project workspaces (deducted from Basic Salary to Liability GL 2020, zero employer matching)."
         badge="Employee-Only PF"
         badgeVariant="indigo"
         actions={

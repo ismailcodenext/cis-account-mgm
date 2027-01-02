@@ -54,8 +54,14 @@ export function Topbar({
 
   const routeDetail = (() => {
     if (pathname.startsWith("/general")) {
-      const sub = pathname.split("/")[2];
+      const segments = pathname.split("/");
+      const sub = segments[2];
       if (!sub) return "CIS Central Overview";
+      if (sub === "voucher") {
+        if (segments[3] === "new") return "New Voucher";
+        if (segments[4] === "edit") return "Edit Voucher";
+        return "Voucher";
+      }
       if (sub === "expenses") return "Admin Expenses";
       if (sub === "chart-of-accounts") return "Chart of Accounts";
       if (sub === "treasury") return "Treasury Accounts";
@@ -71,8 +77,14 @@ export function Topbar({
       return "Projects Directory";
     }
     if (pathname.startsWith("/projects/")) {
-      const sub = pathname.split("/")[3];
+      const segments = pathname.split("/");
+      const sub = segments[3];
       if (!sub) return "Project Overview";
+      if (sub === "voucher") {
+        if (segments[4] === "new") return "New Voucher";
+        if (segments[5] === "edit") return "Edit Voucher";
+        return "Voucher";
+      }
       if (sub === "chart-of-accounts") return "Chart of Accounts";
       if (sub === "treasury") return "Treasury Accounts";
       if (sub === "staff-payroll") return "Staff & Payroll";

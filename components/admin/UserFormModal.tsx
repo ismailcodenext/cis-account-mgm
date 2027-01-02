@@ -17,7 +17,6 @@ import {
   Dialog,
   DialogBody,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -278,11 +277,6 @@ export function UserFormModal({
           <DialogTitle>
             {isEditing ? `Edit User — ${editingUser?.name}` : "Create New User"}
           </DialogTitle>
-          <DialogDescription>
-            {isEditing
-              ? "Update profile details, role assignment, and workspace access."
-              : "Configure account credentials, role, and workspace access."}
-          </DialogDescription>
         </DialogHeader>
 
         <form
